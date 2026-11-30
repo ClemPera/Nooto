@@ -141,13 +141,15 @@ Using the pre-built image from Docker Hub:
 docker compose up -d
 ```
 
-This pulls `clempera8/nooto-server` and starts it alongside a MariaDB instance. Migrations run automatically on startup.
+This pulls `clempera8/nooto-server:latest` and starts it alongside a MariaDB instance.
 
-To build the image locally instead:
+To build the image from your local checkout instead, use the dev overlay:
 
 ```sh
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 ```
+
+The overlay builds the server from the repository and tags it `nooto-server:dev`, so it never touches the published image. It rebuilds on every `up`; add `--no-build` to run the last build.
 
 Without Docker:
 
@@ -198,13 +200,14 @@ When creating an account or logging in, open **Advanced settings** and enter you
 
 ```
 Nooto/
-├── client/             # Tauri desktop and Android app
-│   ├── src/            # React/TypeScript frontend
-│   └── src-tauri/      # Rust Tauri backend (local DB, crypto, sync)
-├── server/             # Axum HTTP sync server
-├── shared/             # Shared Rust types (serialization)
-├── scripts/            # Dev tools (server version snapshots)
-└── docker-compose.yml
+├── client/                 # Tauri desktop and Android app
+│   ├── src/                # React/TypeScript frontend
+│   └── src-tauri/          # Rust Tauri backend (local DB, crypto, sync)
+├── server/                 # Axum HTTP sync server
+├── shared/                 # Shared Rust types (serialization)
+├── scripts/                # Dev tools (server version snapshots)
+├── docker-compose.yml      # Self-hosting (published image)
+└── docker-compose.dev.yml  # Overlay that builds the server from source
 ```
 
 ### Development tools

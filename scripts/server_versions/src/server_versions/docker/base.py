@@ -4,11 +4,21 @@ import json
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 
 from ..config import DB_SERVICE, REPO_ROOT, SERVER_SERVICE
 from ..errors import CliError
 from ..process import StreamArg, run_capture, run_quiet, run_text
+
+
+def compose_file_args(root: Path) -> list[str]:
+    """Compose files for the project; the dev overlay is optional."""
+    args = ["-f", str(root / "docker-compose.yml")]
+    dev = root / "docker-compose.dev.yml"
+    if dev.is_file():
+        args.extend(["-f", str(dev)])
+    return args
 
 
 class DockerBase:
@@ -36,7 +46,10 @@ class DockerBase:
 
     @staticmethod
     def _read_config() -> dict[str, Any]:
-        proc = run_capture(["docker", "compose", "config", "--format", "json"], check=False)
+        proc = run_capture(
+            ["docker", "compose", *compose_file_args(REPO_ROOT), "config", "--format", "json"],
+            check=False,
+        )
         if proc.returncode != 0:
             detail = (
                 proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else "unknown error"
@@ -95,6 +108,7 @@ class DockerBase:
             self.project,
             "--project-directory",
             str(REPO_ROOT),
+            *compose_file_args(REPO_ROOT),
             *args,
         ]
 
