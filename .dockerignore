@@ -5,13 +5,26 @@
 .github
 
 client
-
 target
-
 mariadb
+
+# Local state: large, private, or unreadable by the build user.
+db_data
+.server-snapshots
+scripts
+
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
 
 **/.env
 **/*.env
+
+# Local SQL dumps, but keep the migrations embedded by include_str!.
+**/*.sql
+!server/migrations/*.sql
 
 **/*.md
 LICENSE
