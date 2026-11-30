@@ -16,9 +16,7 @@ services:
     restart: unless-stopped
 
   server:
-    build:
-      context: .
-      dockerfile: server/Dockerfile
+    image: clempera8/nooto-server:latest
     ports:
       - "${SERVER_PORT:-3000}:3000"
     environment:
