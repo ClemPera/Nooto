@@ -7,6 +7,20 @@ on:
   workflow_dispatch:
 
 jobs:
+  detect-prerelease:
+    name: Detect Pre-release
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - id: check
+        run: |
+          if [[ "${GITHUB_REF_NAME#client-v}" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build-desktop:
     strategy:
       fail-fast: false
@@ -41,6 +55,7 @@ jobs:
             binary: nooto.exe
 
     runs-on: ${{ matrix.runner }}
+    needs: detect-prerelease
     permissions:
       contents: write
     steps:
@@ -89,7 +104,7 @@ jobs:
           releaseName: 'Nooto ${{ github.ref_name }}'
           releaseBody: 'See the assets below to download and install this version.'
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ needs.detect-prerelease.outputs.prerelease }}
           projectPath: client
           args: ${{ matrix.tauri-args }}
 
@@ -110,12 +125,14 @@ jobs:
         with:
           draft: true
           files: ${{ env.ARCHIVE }}
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build-android:
     name: Build Android
     runs-on: ubuntu-latest
+    needs: detect-prerelease
     permissions:
       contents: write
     steps:
@@ -170,16 +187,24 @@ jobs:
         working-directory: client
         run: npm ci
 
-      - name: setup Android signing
-        working-directory: client
+      - name: Setup Android signing
+        working-directory: client/src-tauri/gen/android
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
-          cd src-tauri/gen/android
-          echo "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}" > keystore.properties
-          echo "password=${{ secrets.ANDROID_KEY_PASSWORD }}" >> keystore.properties
-          base64 -d <<< "${{ secrets.ANDROID_KEYSTORE }}" > $RUNNER_TEMP/keystore.jks
-          echo "storeFile=$RUNNER_TEMP/keystore.jks" >> keystore.properties
+          set -euo pipefail
+          for v in ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_KEYSTORE; do
+            [ -n "${!v}" ] || { echo "::error::missing secret $v"; exit 1; }
+          done
+          keystore="$RUNNER_TEMP/keystore.jks"
+          printf '%s' "$ANDROID_KEYSTORE" | base64 -d > "$keystore"
+          printf 'keyAlias=%s\npassword=%s\nstoreFile=%s\n' \
+            "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" "$keystore" > keystore.properties
+          chmod 600 keystore.properties "$keystore"
 
-      - name: Build Android AAB
+      - name: Build Android APK
         working-directory: client
         env:
           NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
@@ -188,11 +213,6 @@ jobs:
         run: |
           export RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$PWD=/build"
           npm run tauri android build -- --apk --split-per-abi --target aarch64
-
-      - name: Find APK artifacts
-        run: |
-          find client/src-tauri/gen/android -name "*.apk" | tee apk-paths.txt
-          echo "APK_FILES=$(cat apk-paths.txt | tr '\n' ',' | sed 's/,$//')" >> "$GITHUB_ENV"
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v7
@@ -208,9 +228,12 @@ jobs:
           name: 'Nooto ${{ github.ref_name }}'
           body: 'See the assets below to download and install this version.'
           draft: true
-          prerelease: false
-          files: ${{ env.APK_FILES }}
+          prerelease: ${{ needs.detect-prerelease.outputs.prerelease }}
+          files: client/src-tauri/gen/android/app/build/outputs/apk/arm64/release/*.apk
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-
+      - name: Clean up signing material
+        if: always()
+        run: rm -f client/src-tauri/gen/android/keystore.properties "$RUNNER_TEMP/keystore.jks"
