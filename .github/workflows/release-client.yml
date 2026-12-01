@@ -125,6 +125,7 @@ jobs:
         with:
           draft: true
           files: ${{ env.ARCHIVE }}
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
