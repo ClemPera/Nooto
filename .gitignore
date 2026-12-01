@@ -24,6 +24,9 @@ dist-ssr
 *.sw?
 target
 .env
+keystore.properties
+*.jks
+*.keystore
 
 db_data/
 *.sql

@@ -22,6 +22,11 @@ scripts
 **/.env
 **/*.env
 
+# Signing material must never enter a build context.
+**/keystore.properties
+**/*.jks
+**/*.keystore
+
 # Local SQL dumps, but keep the migrations embedded by include_str!.
 **/*.sql
 !server/migrations/*.sql
