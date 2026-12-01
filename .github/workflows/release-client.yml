@@ -7,6 +7,20 @@ on:
   workflow_dispatch:
 
 jobs:
+  detect-prerelease:
+    name: Detect Pre-release
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - id: check
+        run: |
+          if [[ "${GITHUB_REF_NAME#client-v}" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build-desktop:
     strategy:
       fail-fast: false
@@ -41,6 +55,7 @@ jobs:
             binary: nooto.exe
 
     runs-on: ${{ matrix.runner }}
+    needs: detect-prerelease
     permissions:
       contents: write
     steps:
@@ -89,7 +104,7 @@ jobs:
           releaseName: 'Nooto ${{ github.ref_name }}'
           releaseBody: 'See the assets below to download and install this version.'
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ needs.detect-prerelease.outputs.prerelease }}
           projectPath: client
           args: ${{ matrix.tauri-args }}
 
@@ -116,6 +131,7 @@ jobs:
   build-android:
     name: Build Android
     runs-on: ubuntu-latest
+    needs: detect-prerelease
     permissions:
       contents: write
     steps:
@@ -211,7 +227,7 @@ jobs:
           name: 'Nooto ${{ github.ref_name }}'
           body: 'See the assets below to download and install this version.'
           draft: true
-          prerelease: false
+          prerelease: ${{ needs.detect-prerelease.outputs.prerelease }}
           files: client/src-tauri/gen/android/app/build/outputs/apk/arm64/release/*.apk
           fail_on_unmatched_files: true
         env:
