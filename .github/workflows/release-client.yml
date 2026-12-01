@@ -187,7 +187,7 @@ jobs:
             "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" "$keystore" > keystore.properties
           chmod 600 keystore.properties "$keystore"
 
-      - name: Build Android AAB
+      - name: Build Android APK
         working-directory: client
         env:
           NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
@@ -196,11 +196,6 @@ jobs:
         run: |
           export RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$PWD=/build"
           npm run tauri android build -- --apk --split-per-abi --target aarch64
-
-      - name: Find APK artifacts
-        run: |
-          find client/src-tauri/gen/android -name "*.apk" | tee apk-paths.txt
-          echo "APK_FILES=$(cat apk-paths.txt | tr '\n' ',' | sed 's/,$//')" >> "$GITHUB_ENV"
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v7
@@ -217,7 +212,8 @@ jobs:
           body: 'See the assets below to download and install this version.'
           draft: true
           prerelease: false
-          files: ${{ env.APK_FILES }}
+          files: client/src-tauri/gen/android/app/build/outputs/apk/arm64/release/*.apk
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
