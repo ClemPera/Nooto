@@ -170,14 +170,22 @@ jobs:
         working-directory: client
         run: npm ci
 
-      - name: setup Android signing
-        working-directory: client
+      - name: Setup Android signing
+        working-directory: client/src-tauri/gen/android
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
-          cd src-tauri/gen/android
-          echo "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}" > keystore.properties
-          echo "password=${{ secrets.ANDROID_KEY_PASSWORD }}" >> keystore.properties
-          base64 -d <<< "${{ secrets.ANDROID_KEYSTORE }}" > $RUNNER_TEMP/keystore.jks
-          echo "storeFile=$RUNNER_TEMP/keystore.jks" >> keystore.properties
+          set -euo pipefail
+          for v in ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_KEYSTORE; do
+            [ -n "${!v}" ] || { echo "::error::missing secret $v"; exit 1; }
+          done
+          keystore="$RUNNER_TEMP/keystore.jks"
+          printf '%s' "$ANDROID_KEYSTORE" | base64 -d > "$keystore"
+          printf 'keyAlias=%s\npassword=%s\nstoreFile=%s\n' \
+            "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" "$keystore" > keystore.properties
+          chmod 600 keystore.properties "$keystore"
 
       - name: Build Android AAB
         working-directory: client
@@ -213,4 +221,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-
+      - name: Clean up signing material
+        if: always()
+        run: rm -f client/src-tauri/gen/android/keystore.properties "$RUNNER_TEMP/keystore.jks"
