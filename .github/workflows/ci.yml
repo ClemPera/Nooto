@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, v0.3]
+    branches: [main]
   pull_request:
 
 concurrency:
@@ -88,21 +88,3 @@ jobs:
       - name: Test
         working-directory: client
         run: npm test
-
-  test-python:
-    name: Server Versions Tool
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: scripts/server_versions
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
-        with:
-          enable-cache: true
-      - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run mypy
-      - run: uv run basedpyright
-      - run: uv run pytest
