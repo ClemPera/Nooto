@@ -49,7 +49,7 @@ async fn handle_sync_error(state: &Mutex<AppState>, handle: &AppHandle, e: &anyh
     }
 
     if e.downcast_ref::<reqwest::Error>()
-        .map_or(false, |e| e.is_connect())
+        .is_some_and(|e| e.is_connect())
     {
         emit(handle, "sync-status", SyncStatus::Offline);
         info!("Couldn't connect to server");
@@ -110,7 +110,7 @@ impl ProtocolState {
         self.checked_instance.as_deref() != Some(instance)
             || self
                 .last_check
-                .map_or(true, |at| now.duration_since(at) >= interval)
+                .is_none_or(|at| now.duration_since(at) >= interval)
     }
 }
 

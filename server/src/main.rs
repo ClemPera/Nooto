@@ -19,11 +19,11 @@ use tower_governor::{GovernorLayer, governor::GovernorConfigBuilder};
 use crate::rate_limit::TrustedProxyIpKeyExtractor;
 use crate::schema::User;
 
-mod utils;
-mod schema;
-mod migrations;
 mod constants;
+mod migrations;
 mod rate_limit;
+mod schema;
+mod utils;
 
 /// Application error returned by all handlers.
 /// Internal errors are logged server-side and return a generic 500 to the client.
@@ -130,8 +130,7 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("Failed to load fake salt secret")?;
 
-    utils::init_dummy_login_hash()
-        .context("Failed to initialise dummy login hash")?;
+    utils::init_dummy_login_hash().context("Failed to initialise dummy login hash")?;
 
     utils::init_argon2_limiter()?;
 
@@ -211,7 +210,10 @@ fn check_client_protocol(headers: &HeaderMap) -> Result<(), shared::ProtocolMism
         {
             Ok(())
         }
-        _ => Err(shared::ProtocolMismatch::new(client_protocol_version, Some(server))),
+        _ => Err(shared::ProtocolMismatch::new(
+            client_protocol_version,
+            Some(server),
+        )),
     }
 }
 
@@ -221,7 +223,6 @@ async fn protocol_middleware(request: AxumRequest, next: Next) -> Response {
         Err(mismatch) => (StatusCode::UPGRADE_REQUIRED, Json(mismatch)).into_response(),
     }
 }
-
 
 /// `POST /notes` — upserts a batch of notes for the authenticated user.
 /// Returns per-note results; conflicting notes (server newer and `force` is false) are flagged.
@@ -233,7 +234,9 @@ async fn send_notes(
 
     let user = utils::user_verify(&mut conn, sent_notes.username, sent_notes.token).await?;
 
-    let user_id = user.id.ok_or_else(|| AppError::internal(anyhow::anyhow!("User has no ID")))?;
+    let user_id = user
+        .id
+        .ok_or_else(|| AppError::internal(anyhow::anyhow!("User has no ID")))?;
 
     let mut result: Vec<SentNotesResult> = vec![];
 
@@ -258,7 +261,10 @@ async fn send_notes(
                     let mut updated_note: schema::Note = note.into();
                     updated_note.id_user = Some(user_id);
                     updated_note.server_received_at = chrono::Local::now().to_utc().timestamp();
-                    updated_note.update(&mut conn, user_id).await.map_err(AppError::from)?;
+                    updated_note
+                        .update(&mut conn, user_id)
+                        .await
+                        .map_err(AppError::from)?;
 
                     result.push(SentNotesResult {
                         uuid: updated_note.uuid,
@@ -296,7 +302,9 @@ async fn select_notes(
 
     let user = utils::user_verify(&mut conn, params.username, token).await?;
 
-    let user_id = user.id.ok_or_else(|| AppError::internal(anyhow::anyhow!("User has no ID")))?;
+    let user_id = user
+        .id
+        .ok_or_else(|| AppError::internal(anyhow::anyhow!("User has no ID")))?;
 
     let notes = schema::Note::select_all_from_user(&mut conn, user_id, params.updated_at)
         .await
@@ -323,12 +331,14 @@ async fn select_note(
 
     let user = utils::user_verify(&mut conn, params.username, token).await?;
 
-    let user_id = user.id.ok_or_else(|| AppError::internal(anyhow::anyhow!("User has no ID")))?;
+    let user_id = user
+        .id
+        .ok_or_else(|| AppError::internal(anyhow::anyhow!("User has no ID")))?;
 
     let note = schema::Note::select(&mut conn, user_id, params.note_id)
         .await
         .map_err(AppError::from)?
-        .ok_or_else(||AppError::not_found("Note doesn't exist"))?;
+        .ok_or_else(|| AppError::not_found("Note doesn't exist"))?;
 
     Ok(Json(note.into()))
 }
@@ -347,8 +357,11 @@ async fn insert_user(
     let mut conn = utils::get_conn(&pool).await?;
 
     // Checked before hashing: a taken username must not cost an Argon2 run.
-    if User::select(&mut conn, user.username.clone()).await?.is_some() {
-        return Err(AppError::conflict("This username already exist"))
+    if User::select(&mut conn, user.username.clone())
+        .await?
+        .is_some()
+    {
+        return Err(AppError::conflict("This username already exist"));
     }
 
     // Release the pooled connection while Argon2 runs, so hashing never pins a slot.
@@ -420,11 +433,9 @@ async fn login(
     // Same response for missing user and wrong password to avoid enumeration (CWE-203).
     let user = match user {
         Some(user) => {
-            let valid = utils::verify_login_hash_blocking(
-                &params.login_hash,
-                &user.stored_password_hash,
-            )
-            .await?;
+            let valid =
+                utils::verify_login_hash_blocking(&params.login_hash, &user.stored_password_hash)
+                    .await?;
             if !valid {
                 return Err(AppError::unauthorized("Invalid username or password"));
             }
@@ -432,12 +443,15 @@ async fn login(
         }
         None => {
             // Burn the same Argon2 cost as a real account so timing doesn't reveal existence.
-            utils::verify_login_hash_blocking(&params.login_hash, utils::dummy_login_hash()?).await?;
+            utils::verify_login_hash_blocking(&params.login_hash, utils::dummy_login_hash()?)
+                .await?;
             return Err(AppError::unauthorized("Invalid username or password"));
         }
     };
 
-    let user_id = user.id.ok_or_else(|| AppError::internal(anyhow::anyhow!("User has no ID")))?;
+    let user_id = user
+        .id
+        .ok_or_else(|| AppError::internal(anyhow::anyhow!("User has no ID")))?;
 
     let mut token = vec![0u8; 32];
     SysRng
@@ -472,7 +486,9 @@ async fn logout(
 
     let user = utils::user_verify(&mut conn, params.username, params.token.clone()).await?;
 
-    let user_id = user.id.ok_or_else(|| AppError::internal(anyhow::anyhow!("User has no ID")))?;
+    let user_id = user
+        .id
+        .ok_or_else(|| AppError::internal(anyhow::anyhow!("User has no ID")))?;
 
     schema::UserToken::delete(&mut conn, user_id, &params.token)
         .await
@@ -553,7 +569,10 @@ mod tests {
     #[test]
     fn app_error_internal_into_response_has_500() {
         let e = AppError::internal(anyhow::anyhow!("internal"));
-        assert_eq!(e.into_response().status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(
+            e.into_response().status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
     }
 
     #[test]
@@ -579,10 +598,12 @@ mod tests {
 
     #[test]
     fn matching_protocol_header_is_accepted() {
-        assert!(check_client_protocol(&headers_with_protocol(
-            &shared::PROTOCOL_VERSION.to_string(),
-        ))
-        .is_ok());
+        assert!(
+            check_client_protocol(&headers_with_protocol(
+                &shared::PROTOCOL_VERSION.to_string(),
+            ))
+            .is_ok()
+        );
     }
 
     #[test]
@@ -632,7 +653,12 @@ mod tests {
     #[tokio::test]
     async fn version_route_returns_server_info() {
         let response = test_app()
-            .oneshot(Request::builder().uri("/version").body(Body::empty()).unwrap())
+            .oneshot(
+                Request::builder()
+                    .uri("/version")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
 
@@ -647,7 +673,12 @@ mod tests {
     #[tokio::test]
     async fn notes_without_protocol_header_returns_426() {
         let response = test_app()
-            .oneshot(Request::builder().uri("/notes").body(Body::empty()).unwrap())
+            .oneshot(
+                Request::builder()
+                    .uri("/notes")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
 

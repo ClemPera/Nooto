@@ -1,6 +1,6 @@
 use anyhow::Context;
 use chrono::Local;
-use shared::{SelectNoteParams, ProtocolMismatch, SentNotes};
+use shared::{ProtocolMismatch, SelectNoteParams, SentNotes};
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
 
@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::crypt::NoteData;
 use crate::db;
 use crate::db::schema::{Note, Workspace};
-use crate::{crypt, sync, AppState};
+use crate::{AppState, crypt, sync};
 
 /// Categorises errors so the frontend can react appropriately.
 #[derive(Debug, Serialize)]
@@ -42,19 +42,28 @@ impl CommandError {
     /// No workspace loaded or user not authenticated.
     pub fn unauthorized(msg: impl Into<String> + Clone) -> Self {
         error!("Unauthorized: {}", msg.clone().into());
-        CommandError { kind: ErrorKind::Unauthorized, message: msg.into() }
+        CommandError {
+            kind: ErrorKind::Unauthorized,
+            message: msg.into(),
+        }
     }
 
     /// The requested note or workspace does not exist.
     pub fn not_found(msg: impl Into<String> + Clone) -> Self {
         error!("NotFound: {}", msg.clone().into());
-        CommandError { kind: ErrorKind::NotFound, message: msg.into() }
+        CommandError {
+            kind: ErrorKind::NotFound,
+            message: msg.into(),
+        }
     }
 
     /// The caller supplied a value that failed basic validation (e.g. bad UUID).
     pub fn invalid_input(msg: impl Into<String> + Clone) -> Self {
         error!("InvalidInput: {}", msg.clone().into());
-        CommandError { kind: ErrorKind::InvalidInput, message: msg.into() }
+        CommandError {
+            kind: ErrorKind::InvalidInput,
+            message: msg.into(),
+        }
     }
 }
 
@@ -68,8 +77,11 @@ impl From<anyhow::Error> for CommandError {
             ErrorKind::Internal
         };
 
-        error!("{:?}: {}",kind, format!("{:#}", err) );
-        CommandError { kind, message: format!("{:#}", err) }
+        error!("{:?}: {:#}", kind, err);
+        CommandError {
+            kind,
+            message: format!("{:#}", err),
+        }
     }
 }
 
@@ -108,8 +120,8 @@ impl NoteMetadata {
     pub fn from_note(note: Note, key: &aes_gcm::Key<aes_gcm::Aes256Gcm>) -> anyhow::Result<Self> {
         let metadata_plaintext = crypt::decrypt_data(&note.metadata, &note.metadata_nonce, key)
             .context("Failed to decrypt note metadata")?;
-        let metadata: crypt::NoteMetadata = serde_json::from_slice(&metadata_plaintext)
-            .context("Failed to parse note metadata")?;
+        let metadata: crypt::NoteMetadata =
+            serde_json::from_slice(&metadata_plaintext).context("Failed to parse note metadata")?;
 
         Ok(NoteMetadata {
             id: note.uuid,
@@ -321,7 +333,10 @@ pub async fn get_workspaces(
 
     let workspaces = db::operations::get_workspaces(&conn)?;
 
-    let filtered = workspaces.into_iter().map(FilteredWorkspace::from).collect();
+    let filtered = workspaces
+        .into_iter()
+        .map(FilteredWorkspace::from)
+        .collect();
 
     Ok(filtered)
 }
@@ -364,7 +379,10 @@ pub async fn get_logged_workspace(
     let state = state.lock().await;
 
     match &state.workspace {
-        Some(w) => Ok(Some(FilteredWorkspace { id: w.id, workspace_name: w.workspace_name.clone() })),
+        Some(w) => Ok(Some(FilteredWorkspace {
+            id: w.id,
+            workspace_name: w.workspace_name.clone(),
+        })),
         None => Ok(None),
     }
 }
@@ -388,17 +406,15 @@ pub async fn sync_create_account(
 
     let state = state.lock().await;
 
-    let workspace = state
-        .workspace
-        .clone()
-        .ok_or_else(|| CommandError::unauthorized("A workspace must be loaded before creating an account"))?;
+    let workspace = state.workspace.clone().ok_or_else(|| {
+        CommandError::unauthorized("A workspace must be loaded before creating an account")
+    })?;
 
     let account = crypt::create_account(password, workspace.master_encryption_key)?;
 
     trace!("create account: start creating");
 
-    sync::create_account(workspace, username, account, Some(instance))
-        .await?;
+    sync::create_account(workspace, username, account, Some(instance)).await?;
 
     debug!("account has been created");
 
@@ -424,13 +440,11 @@ pub async fn sync_login(
 
     let mut state = state.lock().await;
 
-    let mut workspace = state
-        .workspace
-        .clone()
-        .ok_or_else(|| CommandError::unauthorized("A workspace must be loaded before logging in"))?;
+    let mut workspace = state.workspace.clone().ok_or_else(|| {
+        CommandError::unauthorized("A workspace must be loaded before logging in")
+    })?;
 
-    let login_data = sync::login(username.clone(), password.clone(), instance.clone())
-        .await?;
+    let login_data = sync::login(username.clone(), password.clone(), instance.clone()).await?;
 
     debug!("account has been logged in");
 
@@ -637,7 +651,8 @@ pub async fn handle_conflict(
                     .ok_or_else(|| CommandError::not_found("Note not found"))?;
 
                 note.synched = true;
-                note.update(&conn).context("Failed to mark note as synched")?;
+                note.update(&conn)
+                    .context("Failed to mark note as synched")?;
 
                 note
             };
@@ -705,7 +720,8 @@ pub async fn handle_conflict(
                 let conn = state.database.lock().await;
 
                 let note = db::schema::Note::from(note);
-                note.update(&conn).context("Failed to save server note locally")?;
+                note.update(&conn)
+                    .context("Failed to save server note locally")?;
 
                 let all_notes = db::operations::get_notes(&conn, workspace.id)?;
 

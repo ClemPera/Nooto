@@ -51,17 +51,17 @@ impl From<shared::Note> for Note {
     }
 }
 
-impl Into<shared::Note> for Note {
-    fn into(self) -> shared::Note {
+impl From<Note> for shared::Note {
+    fn from(note: Note) -> Self {
         shared::Note {
-            uuid: self.uuid,
-            content: self.content,
-            nonce: self.nonce,
-            metadata: self.metadata,
-            metadata_nonce: self.metadata_nonce,
-            updated_at: self.updated_at,
-            server_received_at: self.server_received_at,
-            deleted: self.deleted,
+            uuid: note.uuid,
+            content: note.content,
+            nonce: note.nonce,
+            metadata: note.metadata,
+            metadata_nonce: note.metadata_nonce,
+            updated_at: note.updated_at,
+            server_received_at: note.server_received_at,
+            deleted: note.deleted,
         }
     }
 }
@@ -224,7 +224,10 @@ impl User {
     }
 
     /// Users still below `current_version`; used by the startup migration.
-    pub async fn select_outdated_password_hashes(conn: &mut Conn, current_version: u8) -> Result<Vec<Self>> {
+    pub async fn select_outdated_password_hashes(
+        conn: &mut Conn,
+        current_version: u8,
+    ) -> Result<Vec<Self>> {
         conn.exec(
             "SELECT * FROM user WHERE password_hash_version < :current_version",
             params!(
