@@ -13,3 +13,9 @@ services:
     build:
       context: .
       dockerfile: server/Dockerfile
+
+  adminer:
+    image: adminer:latest
+    restart: unless-stopped
+    ports:
+      - 8018:8080
