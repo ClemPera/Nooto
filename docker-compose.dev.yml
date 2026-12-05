@@ -1,0 +1,21 @@
+# Development overlay: builds the server from the local checkout instead of
+# pulling the published image.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+# It tags the result as nooto-server:dev so it never clobbers the published
+# clempera8/nooto-server tag.
+
+services:
+  server:
+    image: nooto-server:dev
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+
+  adminer:
+    image: adminer:latest
+    restart: unless-stopped
+    ports:
+      - 8018:8080
