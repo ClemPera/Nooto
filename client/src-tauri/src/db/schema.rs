@@ -34,17 +34,17 @@ impl From<shared::Note> for Note {
     }
 }
 
-impl Into<shared::Note> for Note {
-    fn into(self) -> shared::Note {
+impl From<Note> for shared::Note {
+    fn from(note: Note) -> Self {
         shared::Note {
-            uuid: self.uuid,
-            content: self.content,
-            nonce: self.nonce,
-            metadata: self.metadata,
-            metadata_nonce: self.metadata_nonce,
-            updated_at: self.updated_at,
+            uuid: note.uuid,
+            content: note.content,
+            nonce: note.nonce,
+            metadata: note.metadata,
+            metadata_nonce: note.metadata_nonce,
+            updated_at: note.updated_at,
             server_received_at: 0,
-            deleted: self.deleted,
+            deleted: note.deleted,
         }
     }
 }
@@ -73,10 +73,8 @@ impl Note {
 
     /// Fetches a note by UUID. Returns `None` if not found.
     pub fn select(conn: &Connection, uuid: String) -> Result<Option<Self>> {
-        let note = match conn.query_one(
-            "SELECT * FROM note WHERE uuid = ?",
-            (uuid,),
-            |row| {
+        let note = conn
+            .query_one("SELECT * FROM note WHERE uuid = ?", (uuid,), |row| {
                 Ok(Note {
                     uuid: row.get(0)?,
                     id_workspace: row.get(1)?,
@@ -88,11 +86,8 @@ impl Note {
                     synched: row.get(7)?,
                     deleted: row.get(8)?,
                 })
-            },
-        ) {
-            Ok(note) => Some(note),
-            Err(_) => None,
-        };
+            })
+            .ok();
 
         Ok(note)
     }
@@ -148,11 +143,8 @@ impl Note {
 
     /// Deletes all notes belonging to `id_workspace` (used on logout).
     pub fn delete_all_from_workspace(conn: &Connection, id_workspace: u32) -> Result<()> {
-        conn.execute(
-            "DELETE FROM note WHERE id_workspace = ?",
-            (id_workspace,),
-        )
-        .context("Failed to delete notes from workspace")?;
+        conn.execute("DELETE FROM note WHERE id_workspace = ?", (id_workspace,))
+            .context("Failed to delete notes from workspace")?;
 
         Ok(())
     }
@@ -247,7 +239,7 @@ impl Workspace {
             },
         ) {
             Ok(v) => Some(v),
-            Err(e) if e == QueryReturnedNoRows => None,
+            Err(QueryReturnedNoRows) => None,
             Err(e) => return Err(e).context("Failed to select workspace"),
         };
 
@@ -308,7 +300,11 @@ impl Workspace {
     }
 
     /// Updates only the `latest_note_id` column for the given workspace.
-    pub fn update_latest_note(conn: &Connection, workspace_id: u32, uuid: Option<&str>) -> Result<()> {
+    pub fn update_latest_note(
+        conn: &Connection,
+        workspace_id: u32,
+        uuid: Option<&str>,
+    ) -> Result<()> {
         conn.execute(
             "UPDATE workspace SET latest_note_id = ? WHERE id = ?",
             (uuid, workspace_id),
@@ -395,7 +391,7 @@ impl Common {
             },
         ) {
             Ok(v) => Some(v),
-            Err(e) if e == QueryReturnedNoRows => None,
+            Err(QueryReturnedNoRows) => None,
             Err(e) => return Err(e).context("Failed to select common entry"),
         };
 
@@ -679,7 +675,10 @@ mod tests {
         ws.insert(&conn).unwrap();
         let id = conn.last_insert_rowid() as u32;
 
-        let ws = Workspace { id, ..sample_workspace("ws_to_delete") };
+        let ws = Workspace {
+            id,
+            ..sample_workspace("ws_to_delete")
+        };
         ws.delete(&conn).unwrap();
 
         let result = Workspace::select(&conn, "ws_to_delete".to_string()).unwrap();
@@ -701,7 +700,10 @@ mod tests {
     #[test]
     fn common_insert_and_select() {
         let conn = open_db();
-        let entry = Common { key: "theme".to_string(), value: "dark".to_string() };
+        let entry = Common {
+            key: "theme".to_string(),
+            value: "dark".to_string(),
+        };
         entry.insert(&conn).unwrap();
 
         let fetched = Common::select(&conn, "theme".to_string()).unwrap().unwrap();
@@ -718,7 +720,10 @@ mod tests {
     #[test]
     fn common_update() {
         let conn = open_db();
-        let entry = Common { key: "lang".to_string(), value: "en".to_string() };
+        let entry = Common {
+            key: "lang".to_string(),
+            value: "en".to_string(),
+        };
         entry.insert(&conn).unwrap();
 
         let mut updated = entry;
@@ -732,7 +737,10 @@ mod tests {
     #[test]
     fn common_delete() {
         let conn = open_db();
-        let entry = Common { key: "to_delete".to_string(), value: "val".to_string() };
+        let entry = Common {
+            key: "to_delete".to_string(),
+            value: "val".to_string(),
+        };
         entry.insert(&conn).unwrap();
 
         Common::delete(&conn, "to_delete".to_string()).unwrap();

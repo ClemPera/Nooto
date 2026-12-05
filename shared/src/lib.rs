@@ -31,21 +31,21 @@ pub struct Note {
     pub metadata_nonce: Vec<u8>,
     pub updated_at: i64,
     pub server_received_at: i64,
-    pub deleted: bool
+    pub deleted: bool,
 }
 
 /// Query parameters for `GET /notes`
 #[derive(Deserialize, Serialize, Debug)]
 pub struct SelectNotesParams {
     pub username: String,
-    pub updated_at: i64
+    pub updated_at: i64,
 }
 
 /// Query parameters for `GET /note`
 #[derive(Deserialize, Serialize, Debug)]
 pub struct SelectNoteParams {
     pub username: String,
-    pub note_id: String
+    pub note_id: String,
 }
 
 /// Payload for `POST /notes` — a batch of notes to upsert on the server.
@@ -55,7 +55,7 @@ pub struct SentNotes {
     pub notes: Vec<Note>,
     pub token: Vec<u8>,
     pub username: String,
-    pub force: bool
+    pub force: bool,
 }
 
 /// Per-note outcome returned by `POST /notes`.
@@ -69,7 +69,7 @@ pub enum NoteStatus {
 #[derive(Deserialize, Serialize, Debug)]
 pub struct SentNotesResult {
     pub uuid: String,
-    pub status: NoteStatus
+    pub status: NoteStatus,
 }
 
 /// Query parameters for `GET /login` — requests the salts needed to derive the login hash.

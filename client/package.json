@@ -14,30 +14,30 @@
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3",
-    "@tailwindcss/vite": "^4.1",
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-log": "^2.7",
-    "@tauri-apps/plugin-opener": "^2",
-    "@tiptap/markdown": "^3.31",
-    "@tiptap/react": "^3.31",
-    "@tiptap/starter-kit": "^3.31",
+    "@tailwindcss/vite": "^4.3",
+    "@tauri-apps/api": "^2.13",
+    "@tauri-apps/plugin-log": "^2.10",
+    "@tauri-apps/plugin-opener": "^2.7",
+    "@tiptap/markdown": "^3.35",
+    "@tiptap/react": "^3.35",
+    "@tiptap/starter-kit": "^3.35",
     "react": "^19.3",
     "react-dom": "^19.3",
-    "tailwindcss": "^4.1",
-    "zustand": "^5.0"
+    "tailwindcss": "^4.3",
+    "zustand": "^5.1"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.11",
-    "@testing-library/jest-dom": "^7.0",
+    "@tauri-apps/cli": "^2.13",
+    "@testing-library/jest-dom": "^8.0",
     "@testing-library/react": "^16.3",
     "@testing-library/user-event": "^14.6",
     "@types/react": "^19.3",
     "@types/react-dom": "^19.3",
-    "@vitejs/plugin-react": "^6.0",
-    "@vitest/coverage-v8": "^5.0",
-    "jsdom": "^30.1",
-    "typescript": "^5",
-    "vite": "^8.0",
-    "vitest": "^5.0"
+    "@vitejs/plugin-react": "^6.3",
+    "@vitest/coverage-v8": "^5.1",
+    "jsdom": "^31.0",
+    "typescript": "^7.0",
+    "vite": "^8.4",
+    "vitest": "^5.1"
   }
 }

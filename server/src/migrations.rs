@@ -4,7 +4,10 @@ use mysql_async::{Conn, params, prelude::Queryable};
 /// Each migration is a (version, sql) pair; versions must be strictly increasing and unique across branches.
 static MIGRATIONS: &[(u32, &str)] = &[
     (1, include_str!("../migrations/V1__init.sql")),
-    (2, include_str!("../migrations/V2__user_token_last_used_at_and_password_hash_version.sql")),
+    (
+        2,
+        include_str!("../migrations/V2__user_token_last_used_at_and_password_hash_version.sql"),
+    ),
     (3, include_str!("../migrations/V3__server_secret.sql")),
 ];
 
@@ -32,9 +35,9 @@ pub async fn run(conn: &mut Conn) -> Result<()> {
         }
 
         for statement in sql.split(';').map(str::trim).filter(|s| !s.is_empty()) {
-            conn.query_drop(statement)
-                .await
-                .with_context(|| format!("Migration V{version} failed on statement: {statement}"))?;
+            conn.query_drop(statement).await.with_context(|| {
+                format!("Migration V{version} failed on statement: {statement}")
+            })?;
         }
 
         conn.exec_drop(

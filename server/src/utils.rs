@@ -4,7 +4,10 @@ use std::time::Duration;
 use anyhow::Context;
 use argon2::{
     Argon2,
-    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
+    password_hash::{
+        PasswordHasher, PasswordVerifier,
+        phc::{PasswordHash, Salt, SaltString},
+    },
 };
 use axum::http::{HeaderMap, header::AUTHORIZATION};
 use hmac::{Hmac, KeyInit, Mac};
@@ -48,9 +51,9 @@ pub fn init_argon2_limiter() -> anyhow::Result<()> {
 pub fn try_acquire_argon2_permit() -> Result<OwnedSemaphorePermit, AppError> {
     match argon2_limiter()?.try_acquire_owned() {
         Ok(permit) => Ok(permit),
-        Err(TryAcquireError::NoPermits) => {
-            Err(AppError::service_unavailable("Server busy, try again later"))
-        }
+        Err(TryAcquireError::NoPermits) => Err(AppError::service_unavailable(
+            "Server busy, try again later",
+        )),
         Err(TryAcquireError::Closed) => {
             Err(AppError::internal(anyhow::anyhow!("Argon2 limiter closed")))
         }
@@ -74,7 +77,7 @@ fn argon2_permits_from_env() -> anyhow::Result<usize> {
         Ok(raw) => Some(raw),
         Err(std::env::VarError::NotPresent) => None,
         Err(err) => {
-            return Err(anyhow::Error::new(err).context(format!("Invalid {ARGON2_MEMORY_ENV}")))
+            return Err(anyhow::Error::new(err).context(format!("Invalid {ARGON2_MEMORY_ENV}")));
         }
     };
 
@@ -185,7 +188,9 @@ pub async fn user_verify(
                 schema::UserToken::delete(conn, user_id, &ut.token)
                     .await
                     .map_err(AppError::from)?;
-                return Err(AppError::unauthorized("Session expired, please log in again"));
+                return Err(AppError::unauthorized(
+                    "Session expired, please log in again",
+                ));
             }
 
             if idle_secs > constants::SESSION_TOKEN_REFRESH_AFTER_SECS {
@@ -203,9 +208,9 @@ pub async fn user_verify(
 
 /// Re-hashes login_hash with a fresh salt (defense in depth against a DB leak).
 pub fn harden_login_hash(login_hash: &str) -> anyhow::Result<String> {
-    let salt = SaltString::generate(&mut OsRng);
+    let salt = SaltString::generate();
     Argon2::default()
-        .hash_password(login_hash.as_bytes(), &salt)
+        .hash_password_with_salt(login_hash.as_bytes(), &salt.to_salt())
         .map(|hash| hash.to_string())
         .map_err(|e| anyhow::anyhow!("Failed to hash login_hash: {e}"))
 }
@@ -246,13 +251,17 @@ pub async fn verify_login_hash_blocking(
     let stored_password_hash = stored_password_hash.to_owned();
     tokio::task::spawn_blocking(move || verify_login_hash(&login_hash, &stored_password_hash))
         .await
-        .map_err(|e| AppError::internal(anyhow::anyhow!("Login hash verification task failed: {e}")))?
+        .map_err(|e| {
+            AppError::internal(anyhow::anyhow!("Login hash verification task failed: {e}"))
+        })?
 }
 
 /// One-time migration: rehashes accounts below CURRENT_PASSWORD_HASH_VERSION, then becomes a no-op.
 //TODO: remove this fn, password_hash_version, and its write in insert_user() once no account is below version 2.
 pub async fn rehash_legacy_password_hashes(pool: &Pool) -> anyhow::Result<()> {
-    let mut conn = get_conn(pool).await.context("Failed to get DB connection")?;
+    let mut conn = get_conn(pool)
+        .await
+        .context("Failed to get DB connection")?;
 
     let legacy_users = schema::User::select_outdated_password_hashes(
         &mut conn,
@@ -289,7 +298,9 @@ pub async fn rehash_legacy_password_hashes(pool: &Pool) -> anyhow::Result<()> {
 
 /// Loads the fake-salt HMAC key from the DB, creating it on first startup.
 pub async fn load_or_create_fake_salt_secret(pool: &Pool) -> anyhow::Result<()> {
-    let mut conn = get_conn(pool).await.context("Failed to get DB connection")?;
+    let mut conn = get_conn(pool)
+        .await
+        .context("Failed to get DB connection")?;
 
     let existing: Option<Vec<u8>> = conn
         .exec_first(
@@ -356,9 +367,9 @@ fn fake_salt(secret: &[u8], label: &[u8], username: &str) -> anyhow::Result<Stri
     mac.update(username.as_bytes());
     let bytes = mac.finalize().into_bytes();
 
-    SaltString::encode_b64(&bytes[..16])
-        .map(|salt| salt.to_string())
-        .map_err(|e| anyhow::anyhow!("Failed to encode fake salt: {e}"))
+    let salt =
+        Salt::new(&bytes[..16]).map_err(|e| anyhow::anyhow!("Failed to encode fake salt: {e}"))?;
+    Ok(salt.to_salt_string().as_ref().to_string())
 }
 
 /// Stable fake salts for unknown usernames so `GET /login` can't confirm account existence.
@@ -476,13 +487,19 @@ mod tests {
     #[test]
     fn fake_login_salts_are_stable_per_username() {
         init_test_secret();
-        assert_eq!(fake_login_salts("alice").unwrap(), fake_login_salts("alice").unwrap());
+        assert_eq!(
+            fake_login_salts("alice").unwrap(),
+            fake_login_salts("alice").unwrap()
+        );
     }
 
     #[test]
     fn fake_login_salts_differ_per_username() {
         init_test_secret();
-        assert_ne!(fake_login_salts("alice").unwrap(), fake_login_salts("bob").unwrap());
+        assert_ne!(
+            fake_login_salts("alice").unwrap(),
+            fake_login_salts("bob").unwrap()
+        );
     }
 
     #[test]

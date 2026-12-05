@@ -1,12 +1,9 @@
 use aes_gcm::{
-    aead::{Aead, Generate, Nonce as AeadNonce},
     Aes256Gcm, Key, KeyInit,
+    aead::{Aead, Generate, Nonce as AeadNonce},
 };
 use anyhow::{Context, Result};
-use argon2::{
-    Argon2, PasswordHasher,
-    password_hash::phc::SaltString,
-};
+use argon2::{Argon2, PasswordHasher, password_hash::phc::SaltString};
 use bip39::{Language, WordCount};
 use serde::{Deserialize, Serialize};
 use shared::LoginRequest;
@@ -40,6 +37,8 @@ pub struct NoteMetadata {
 /// Cryptographic material produced during account creation, sent to the server.
 #[derive(Debug)]
 pub struct AccountEncryptionData {
+    // TODO: send recovery keys to frontend (see db::operations::create_workspace).
+    #[allow(dead_code)]
     pub recovery_key_auth: String,
     pub salt_auth: SaltString,
     pub salt_data: SaltString,
@@ -59,6 +58,8 @@ pub struct AccountEncryptionData {
 #[derive(Debug)]
 pub struct WorkspaceEncryptionData {
     pub master_encryption_key: Key<Aes256Gcm>,
+    // TODO: send recovery keys to frontend (see db::operations::create_workspace).
+    #[allow(dead_code)]
     pub recovery_key_data: String,
     pub salt_recovery_data: SaltString,
     pub mek_recovery_nonce: Vec<u8>,
@@ -85,7 +86,9 @@ pub fn create_workspace() -> Result<WorkspaceEncryptionData> {
         .hash
         .context("Recovery key hash is missing")?;
 
-    let recovery_key: &Key<Aes256Gcm> = recovery_key_hash.as_bytes().try_into()
+    let recovery_key: &Key<Aes256Gcm> = recovery_key_hash
+        .as_bytes()
+        .try_into()
         .expect("argon2 output must be 32 bytes");
     let cipher = Aes256Gcm::new(recovery_key);
 
@@ -137,7 +140,9 @@ pub fn create_account(password: String, mek: Key<Aes256Gcm>) -> Result<AccountEn
         .hash
         .context("Password key hash is missing")?;
 
-    let password_key: &Key<Aes256Gcm> = password_key_hash.as_bytes().try_into()
+    let password_key: &Key<Aes256Gcm> = password_key_hash
+        .as_bytes()
+        .try_into()
         .expect("argon2 output must be 32 bytes");
     let cipher = Aes256Gcm::new(password_key);
 
@@ -153,7 +158,10 @@ pub fn create_account(password: String, mek: Key<Aes256Gcm>) -> Result<AccountEn
         .to_string();
 
     let stored_recovery_hash = argon2
-        .hash_password_with_salt(recovery_hash_auth.as_bytes(), &salt_server_recovery.to_salt())
+        .hash_password_with_salt(
+            recovery_hash_auth.as_bytes(),
+            &salt_server_recovery.to_salt(),
+        )
         .map_err(|e| anyhow::anyhow!("Failed to hash recovery key for server storage: {e}"))?
         .to_string();
 
@@ -212,20 +220,24 @@ pub fn decrypt_mek(
         .hash
         .context("Password key hash is missing")?;
 
-    let password_key: &Key<Aes256Gcm> = password_key_hash.as_bytes().try_into()
+    let password_key: &Key<Aes256Gcm> = password_key_hash
+        .as_bytes()
+        .try_into()
         .expect("argon2 output must be 32 bytes");
     let cipher = Aes256Gcm::new(password_key);
 
-    let mek_nonce: AeadNonce<Aes256Gcm> = mek_password_nonce.as_slice().try_into()
+    let mek_nonce: AeadNonce<Aes256Gcm> = mek_password_nonce
+        .as_slice()
+        .try_into()
         .expect("MEK nonce must be 12 bytes");
     let mek_slice = cipher
-        .decrypt(
-            &mek_nonce,
-            encrypted_mek_password.as_slice(),
-        )
+        .decrypt(&mek_nonce, encrypted_mek_password.as_slice())
         .map_err(|e| anyhow::anyhow!("Failed to decrypt master encryption key: {e}"))?;
 
-    let mek: &Key<Aes256Gcm> = mek_slice.as_slice().try_into().expect("MEK must be 32 bytes");
+    let mek: &Key<Aes256Gcm> = mek_slice
+        .as_slice()
+        .try_into()
+        .expect("MEK must be 32 bytes");
 
     Ok(mek.to_owned())
 }
@@ -430,23 +442,27 @@ mod tests {
 
         let mut bad_ct = account_data.encrypted_mek_password.clone();
         bad_ct[0] ^= 0xFF;
-        assert!(decrypt_mek(
-            password.clone(),
-            bad_ct,
-            account_data.salt_data.to_string(),
-            account_data.mek_password_nonce.clone(),
-        )
-        .is_err());
+        assert!(
+            decrypt_mek(
+                password.clone(),
+                bad_ct,
+                account_data.salt_data.to_string(),
+                account_data.mek_password_nonce.clone(),
+            )
+            .is_err()
+        );
 
         let mut bad_nonce = account_data.mek_password_nonce.clone();
         bad_nonce[0] ^= 0xFF;
-        assert!(decrypt_mek(
-            password,
-            account_data.encrypted_mek_password,
-            account_data.salt_data.to_string(),
-            bad_nonce,
-        )
-        .is_err());
+        assert!(
+            decrypt_mek(
+                password,
+                account_data.encrypted_mek_password,
+                account_data.salt_data.to_string(),
+                bad_nonce,
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -487,7 +503,7 @@ mod tests {
         let w = create_workspace().unwrap();
 
         assert_valid_24_word_mnemonic(&w.recovery_key_data);
-        SaltString::from_b64(&w.salt_recovery_data.to_string())
+        SaltString::from_b64(w.salt_recovery_data.as_ref())
             .expect("salt_recovery_data must parse as SaltString");
         assert_eq!(w.mek_recovery_nonce.len(), 12);
         assert_eq!(w.encrypted_mek_recovery.len(), 32 + 16);
@@ -509,7 +525,11 @@ mod tests {
             .as_bytes()
             .try_into()
             .expect("argon2 output must be 32 bytes");
-        let nonce: &AeadNonce<Aes256Gcm> = w.mek_recovery_nonce.as_slice().try_into().expect("nonce must be 12 bytes");
+        let nonce: &AeadNonce<Aes256Gcm> = w
+            .mek_recovery_nonce
+            .as_slice()
+            .try_into()
+            .expect("nonce must be 12 bytes");
         let plaintext = Aes256Gcm::new(recovery_key)
             .decrypt(nonce, w.encrypted_mek_recovery.as_slice())
             .unwrap();
@@ -520,7 +540,7 @@ mod tests {
     #[test]
     fn create_account_outputs_differ_across_calls() {
         let mek = random_key();
-        let a1 = create_account("same-password".to_string(), mek.clone()).unwrap();
+        let a1 = create_account("same-password".to_string(), mek).unwrap();
         let a2 = create_account("same-password".to_string(), mek).unwrap();
 
         for (s1, s2) in [
@@ -635,10 +655,10 @@ mod tests {
         let expected_auth = "$argon2id$v=19$m=19456,t=2,p=1$BT0o9jV3EHXq0pDtuKwhnQ$i5JO+R8rpB3Oz6QIxJnaJPJng0gL8cvzsrv2tTfqlmM";
         let expected_data = "$argon2id$v=19$m=19456,t=2,p=1$r0hiAHmXmVpkzg4Ii96Ehw$6Er/i1PRRBD9Sw6iLi6Oj8C5BzAaSvgXOEZdnhQAmg4";
 
-        let salt_auth = SaltString::from_b64("BT0o9jV3EHXq0pDtuKwhnQ")
-            .expect("old salt_auth must parse");
-        let salt_data = SaltString::from_b64("r0hiAHmXmVpkzg4Ii96Ehw")
-            .expect("old salt_data must parse");
+        let salt_auth =
+            SaltString::from_b64("BT0o9jV3EHXq0pDtuKwhnQ").expect("old salt_auth must parse");
+        let salt_data =
+            SaltString::from_b64("r0hiAHmXmVpkzg4Ii96Ehw").expect("old salt_data must parse");
 
         let argon2 = Argon2::default();
         let hash_auth = argon2
