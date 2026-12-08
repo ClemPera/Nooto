@@ -9,6 +9,11 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
 [![Beta](https://img.shields.io/badge/status-beta-orange)]()
 
+
+[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
+     alt="Get it on F-Droid"
+     height="80">](https://f-droid.org/packages/com.nooto.app/)
+
 </div>
 
 ---
@@ -68,7 +73,7 @@ Download the latest installer for your platform from the [Releases](https://gith
 |---|---|
 | Linux x86_64 | `.deb`, `.rpm`, `.AppImage` |
 | Linux aarch64 | `.deb`, `.rpm`, `.AppImage` |
-| macOS (universal) | `.dmg` |
+| macOS aarch64 | `.dmg` |
 | Windows x86_64 | `.msi`, `.exe` |
 | Android | `.apk` |
 

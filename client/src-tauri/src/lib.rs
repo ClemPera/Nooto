@@ -1,4 +1,5 @@
 use std::env;
+use std::fs;
 
 use tokio::sync::Mutex;
 
@@ -45,6 +46,9 @@ pub fn run() {
                 .app_data_dir()
                 .map_err(|e| anyhow::anyhow!("Failed to get app data directory: {e}"))?
                 .join(db_filename);
+
+            fs::create_dir_all(db_path.parent().unwrap())
+                .map_err(|e| anyhow::anyhow!("Failed to create db parent directory: {e:#}"))?;
 
             let database = db::init(db_path)
                 .map_err(|e| anyhow::anyhow!("Failed to initialise database: {e:#}"))?;
