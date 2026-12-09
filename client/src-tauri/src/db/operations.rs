@@ -32,8 +32,8 @@ pub fn create_note(
     })
     .context("Failed to serialize note metadata")?;
 
-    let (metadata, metadata_nonce) = crypt::encrypt_data(&metadata_ser, &mek)
-        .context("Failed to encrypt note metadata")?;
+    let (metadata, metadata_nonce) =
+        crypt::encrypt_data(&metadata_ser, &mek).context("Failed to encrypt note metadata")?;
 
     let note = Note {
         uuid: Uuid::new_v7(uuid::Timestamp::now(NoContext)).to_string(),
@@ -65,8 +65,8 @@ pub fn get_note(conn: &Connection, uuid: String, mek: Key<Aes256Gcm>) -> Result<
     let metadata_plaintext = crypt::decrypt_data(&note.metadata, &note.metadata_nonce, &mek)
         .context("Failed to decrypt note metadata")?;
 
-    let metadata: crypt::NoteMetadata = serde_json::from_slice(&metadata_plaintext)
-        .context("Failed to parse note metadata")?;
+    let metadata: crypt::NoteMetadata =
+        serde_json::from_slice(&metadata_plaintext).context("Failed to parse note metadata")?;
 
     let decrypted_note = NoteData {
         id: note.uuid,
@@ -149,7 +149,9 @@ pub fn create_workspace(conn: &Connection, workspace_name: String) -> Result<Wor
         latest_note_id: None,
     };
 
-    workspace.insert(conn).context("Failed to save new workspace")?;
+    workspace
+        .insert(conn)
+        .context("Failed to save new workspace")?;
 
     let workspace = Workspace {
         id: conn.last_insert_rowid() as u32,
@@ -163,7 +165,9 @@ pub fn create_workspace(conn: &Connection, workspace_name: String) -> Result<Wor
 
 /// Persists all fields of an existing workspace back to the database.
 pub fn update_workspace(conn: &Connection, new_workspace: Workspace) -> Result<()> {
-    new_workspace.update(conn).context("Failed to update workspace")
+    new_workspace
+        .update(conn)
+        .context("Failed to update workspace")
 }
 
 /// Fetches a workspace by name. Returns `None` if not found.
@@ -181,11 +185,15 @@ fn common_insert_or_update(conn: &Connection, key: String, value: String) -> Res
     match Common::select(conn, key.clone()).context("Failed to read common entry")? {
         Some(mut common) => {
             common.value = value;
-            common.update(conn).context("Failed to update common entry")?;
+            common
+                .update(conn)
+                .context("Failed to update common entry")?;
         }
         None => {
             let common = Common { key, value };
-            common.insert(conn).context("Failed to insert common entry")?;
+            common
+                .insert(conn)
+                .context("Failed to insert common entry")?;
         }
     }
 
@@ -205,7 +213,9 @@ pub fn set_logged_workspace(conn: &Connection, workspace: Option<Workspace>) -> 
 
 /// Reads the logged workspace name from `common` and returns the full workspace record.
 pub fn get_logged_workspace(conn: &Connection) -> Result<Option<Workspace>> {
-    match Common::select(conn, "logged".to_string()).context("Failed to read logged workspace key")? {
+    match Common::select(conn, "logged".to_string())
+        .context("Failed to read logged workspace key")?
+    {
         Some(lu) => {
             let workspace = Workspace::select(conn, lu.value)
                 .context("Failed to read logged workspace")?
@@ -223,8 +233,11 @@ pub fn logout_workspace(conn: &Connection, workspace_name: String) -> Result<()>
         .ok_or_else(|| anyhow::anyhow!("Workspace not found"))?;
 
     //TODO: This doesn't feel right without stopping sync
-    Note::delete_all_from_workspace(conn, workspace.id).context("Failed to delete notes from workspace")?;
-    workspace.delete(conn).context("Failed to delete workspace")?;
+    Note::delete_all_from_workspace(conn, workspace.id)
+        .context("Failed to delete notes from workspace")?;
+    workspace
+        .delete(conn)
+        .context("Failed to delete workspace")?;
     Common::delete(conn, "logged".to_string()).context("Failed to clear logged workspace")?;
 
     Ok(())
@@ -240,7 +253,9 @@ pub fn sync_logout_workspace(conn: &Connection, workspace_name: String) -> Resul
     workspace.token = None;
     workspace.instance = None;
 
-    workspace.update(conn).context("Failed to update workspace after sync logout")?;
+    workspace
+        .update(conn)
+        .context("Failed to update workspace after sync logout")?;
 
     Ok(())
 }

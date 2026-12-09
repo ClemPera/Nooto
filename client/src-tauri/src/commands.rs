@@ -1,6 +1,6 @@
 use anyhow::Context;
 use chrono::Local;
-use shared::{SelectNoteParams, SentNotes};
+use shared::{ProtocolMismatch, SelectNoteParams, SentNotes};
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
 
@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::crypt::NoteData;
 use crate::db;
 use crate::db::schema::{Note, Workspace};
-use crate::{crypt, sync, AppState};
+use crate::{AppState, crypt, sync};
 
 /// Categorises errors so the frontend can react appropriately.
 #[derive(Debug, Serialize)]
@@ -27,6 +27,8 @@ pub enum ErrorKind {
     Network,
     /// The caller supplied an invalid value (bad UUID, empty name, etc.).
     InvalidInput,
+    /// The client and server protocol versions are incompatible.
+    UpgradeRequired,
 }
 
 /// Serialisable error returned to the frontend by every command.
@@ -40,32 +42,46 @@ impl CommandError {
     /// No workspace loaded or user not authenticated.
     pub fn unauthorized(msg: impl Into<String> + Clone) -> Self {
         error!("Unauthorized: {}", msg.clone().into());
-        CommandError { kind: ErrorKind::Unauthorized, message: msg.into() }
+        CommandError {
+            kind: ErrorKind::Unauthorized,
+            message: msg.into(),
+        }
     }
 
     /// The requested note or workspace does not exist.
     pub fn not_found(msg: impl Into<String> + Clone) -> Self {
         error!("NotFound: {}", msg.clone().into());
-        CommandError { kind: ErrorKind::NotFound, message: msg.into() }
+        CommandError {
+            kind: ErrorKind::NotFound,
+            message: msg.into(),
+        }
     }
 
     /// The caller supplied a value that failed basic validation (e.g. bad UUID).
     pub fn invalid_input(msg: impl Into<String> + Clone) -> Self {
         error!("InvalidInput: {}", msg.clone().into());
-        CommandError { kind: ErrorKind::InvalidInput, message: msg.into() }
+        CommandError {
+            kind: ErrorKind::InvalidInput,
+            message: msg.into(),
+        }
     }
 }
 
 impl From<anyhow::Error> for CommandError {
     fn from(err: anyhow::Error) -> Self {
-        let kind = if err.downcast_ref::<reqwest::Error>().is_some() {
+        let kind = if err.downcast_ref::<ProtocolMismatch>().is_some() {
+            ErrorKind::UpgradeRequired
+        } else if err.downcast_ref::<reqwest::Error>().is_some() {
             ErrorKind::Network
         } else {
             ErrorKind::Internal
         };
 
-        error!("{:?}: {}",kind, format!("{:#}", err) );
-        CommandError { kind, message: format!("{:#}", err) }
+        error!("{:?}: {:#}", kind, err);
+        CommandError {
+            kind,
+            message: format!("{:#}", err),
+        }
     }
 }
 
@@ -104,8 +120,8 @@ impl NoteMetadata {
     pub fn from_note(note: Note, key: &aes_gcm::Key<aes_gcm::Aes256Gcm>) -> anyhow::Result<Self> {
         let metadata_plaintext = crypt::decrypt_data(&note.metadata, &note.metadata_nonce, key)
             .context("Failed to decrypt note metadata")?;
-        let metadata: crypt::NoteMetadata = serde_json::from_slice(&metadata_plaintext)
-            .context("Failed to parse note metadata")?;
+        let metadata: crypt::NoteMetadata =
+            serde_json::from_slice(&metadata_plaintext).context("Failed to parse note metadata")?;
 
         Ok(NoteMetadata {
             id: note.uuid,
@@ -317,7 +333,10 @@ pub async fn get_workspaces(
 
     let workspaces = db::operations::get_workspaces(&conn)?;
 
-    let filtered = workspaces.into_iter().map(FilteredWorkspace::from).collect();
+    let filtered = workspaces
+        .into_iter()
+        .map(FilteredWorkspace::from)
+        .collect();
 
     Ok(filtered)
 }
@@ -360,7 +379,10 @@ pub async fn get_logged_workspace(
     let state = state.lock().await;
 
     match &state.workspace {
-        Some(w) => Ok(Some(FilteredWorkspace { id: w.id, workspace_name: w.workspace_name.clone() })),
+        Some(w) => Ok(Some(FilteredWorkspace {
+            id: w.id,
+            workspace_name: w.workspace_name.clone(),
+        })),
         None => Ok(None),
     }
 }
@@ -378,19 +400,21 @@ pub async fn sync_create_account(
 
     trace!("create account command received");
 
+    let instance: String = instance.context("Instance url is empty")?;
+
+    sync::version::ensure_server_compatible(&instance).await?;
+
     let state = state.lock().await;
 
-    let workspace = state
-        .workspace
-        .clone()
-        .ok_or_else(|| CommandError::unauthorized("A workspace must be loaded before creating an account"))?;
+    let workspace = state.workspace.clone().ok_or_else(|| {
+        CommandError::unauthorized("A workspace must be loaded before creating an account")
+    })?;
 
     let account = crypt::create_account(password, workspace.master_encryption_key)?;
 
     trace!("create account: start creating");
 
-    sync::create_account(workspace, username, account, instance)
-        .await?;
+    sync::create_account(workspace, username, account, Some(instance)).await?;
 
     debug!("account has been created");
 
@@ -410,17 +434,17 @@ pub async fn sync_login(
 ) -> Result<(), CommandError> {
     trace!("login command received");
 
+    let instance = sync::normalize_instance(&instance.context("Instance url is empty")?)?;
+
+    sync::version::ensure_server_compatible(&instance).await?;
+
     let mut state = state.lock().await;
 
-    let mut workspace = state
-        .workspace
-        .clone()
-        .ok_or_else(|| CommandError::unauthorized("A workspace must be loaded before logging in"))?;
+    let mut workspace = state.workspace.clone().ok_or_else(|| {
+        CommandError::unauthorized("A workspace must be loaded before logging in")
+    })?;
 
-    let instance: String = instance.context("Instance url is empty")?;
-
-    let login_data = sync::login(username.clone(), password.clone(), instance.clone())
-        .await?;
+    let login_data = sync::login(username.clone(), password.clone(), instance.clone()).await?;
 
     debug!("account has been logged in");
 
@@ -471,9 +495,8 @@ pub async fn sync_login(
     Ok(())
 }
 
-/// Clears server credentials (token, instance, username) from the workspace without deleting notes.
-#[tauri::command(rename_all = "snake_case")]
-pub async fn sync_logout(state: State<'_, Mutex<AppState>>) -> Result<(), CommandError> {
+/// Clears the active workspace's server credentials in memory and in the database.
+pub async fn clear_session(state: &Mutex<AppState>) -> Result<(), CommandError> {
     let mut state = state.lock().await;
 
     let workspace = state
@@ -494,18 +517,34 @@ pub async fn sync_logout(state: State<'_, Mutex<AppState>>) -> Result<(), Comman
     Ok(())
 }
 
+/// Clears server credentials (token, instance, username) from the workspace without deleting notes.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn sync_logout(state: State<'_, Mutex<AppState>>) -> Result<(), CommandError> {
+    let workspace = state
+        .lock()
+        .await
+        .workspace
+        .clone()
+        .ok_or_else(|| CommandError::unauthorized("No workspace is loaded"))?;
+
+    sync::revoke_session(&workspace);
+    clear_session(&state).await
+}
+
 /// Fully removes the active workspace and all its notes from local storage.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn logout(state: State<'_, Mutex<AppState>>) -> Result<(), CommandError> {
     let mut state = state.lock().await;
 
+    let workspace = state
+        .workspace
+        .clone()
+        .ok_or_else(|| CommandError::unauthorized("No workspace is loaded"))?;
+
+    sync::revoke_session(&workspace);
+
     {
         let conn = state.database.lock().await;
-        let workspace = state
-            .workspace
-            .clone()
-            .ok_or_else(|| CommandError::unauthorized("No workspace is loaded"))?;
-
         db::operations::logout_workspace(&conn, workspace.workspace_name)?;
     }
 
@@ -612,7 +651,8 @@ pub async fn handle_conflict(
                     .ok_or_else(|| CommandError::not_found("Note not found"))?;
 
                 note.synched = true;
-                note.update(&conn).context("Failed to mark note as synched")?;
+                note.update(&conn)
+                    .context("Failed to mark note as synched")?;
 
                 note
             };
@@ -671,17 +711,17 @@ pub async fn handle_conflict(
 
             let params = SelectNoteParams {
                 username,
-                token: hex::encode(token),
                 note_id: id,
             };
 
-            let note = sync::operations::select_note(params, instance).await?;
+            let note = sync::operations::select_note(params, &token, instance).await?;
 
             {
                 let conn = state.database.lock().await;
 
                 let note = db::schema::Note::from(note);
-                note.update(&conn).context("Failed to save server note locally")?;
+                note.update(&conn)
+                    .context("Failed to save server note locally")?;
 
                 let all_notes = db::operations::get_notes(&conn, workspace.id)?;
 
@@ -705,11 +745,10 @@ pub async fn handle_conflict(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aes_gcm::{Aes256Gcm, KeyInit};
-    use argon2::password_hash::rand_core::OsRng;
+    use aes_gcm::{Aes256Gcm, aead::Generate};
 
     fn random_key() -> aes_gcm::Key<Aes256Gcm> {
-        Aes256Gcm::generate_key(OsRng)
+        aes_gcm::Key::<Aes256Gcm>::generate()
     }
 
     fn dummy_workspace(name: &str) -> Workspace {

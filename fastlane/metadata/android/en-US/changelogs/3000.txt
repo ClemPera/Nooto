@@ -1,0 +1,5 @@
+- Client and server communication security hardening and improvements.
+- Sync is more reliable.
+- Various libraries updates and bug fixes.
+
+See full changelog on Github
