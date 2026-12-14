@@ -68,6 +68,7 @@ export default function EditorToolbar({ editor, disabled, onOpenSearch }: Props)
     editor,
     selector: ({ editor }) => {
       if (!editor) return null;
+      const taskItem = editor.isActive("taskItem");
       return {
         bold: editor.isActive("bold"),
         italic: editor.isActive("italic"),
@@ -84,8 +85,9 @@ export default function EditorToolbar({ editor, disabled, onOpenSearch }: Props)
         codeBlock: editor.isActive("codeBlock"),
         canUndo: editor.can().undo(),
         canRedo: editor.can().redo(),
-        canLift: editor.can().liftListItem("listItem"),
-        canSink: editor.can().sinkListItem("listItem"),
+        canLift: editor.can().liftListItem(taskItem ? "taskItem" : "listItem"),
+        canSink: editor.can().sinkListItem(taskItem ? "taskItem" : "listItem"),
+        taskItem,
         canMoveUp: editor.can().moveListItemUp(),
         canMoveDown: editor.can().moveListItemDown(),
       };
@@ -111,9 +113,12 @@ export default function EditorToolbar({ editor, disabled, onOpenSearch }: Props)
     canRedo: false,
     canLift: false,
     canSink: false,
+    taskItem: false,
     canMoveUp: false,
     canMoveDown: false,
   };
+
+  const listItemType = s.taskItem ? "taskItem" : "listItem";
 
   return (
     <div className="flex items-center gap-0.5 px-3 py-1.5 border-b border-slate-700 flex-wrap shrink-0">
@@ -212,14 +217,14 @@ export default function EditorToolbar({ editor, disabled, onOpenSearch }: Props)
         <ListChecks className={iconClass} strokeWidth={2} />
       </ToolbarButton>
       <ToolbarButton
-        onClick={() => editor?.chain().focus().liftListItem("listItem").run()}
+        onClick={() => editor?.chain().focus().liftListItem(listItemType).run()}
         disabled={isDisabled || !s.canLift}
         title="Outdent list item"
       >
         <Outdent className={iconClass} strokeWidth={2} />
       </ToolbarButton>
       <ToolbarButton
-        onClick={() => editor?.chain().focus().sinkListItem("listItem").run()}
+        onClick={() => editor?.chain().focus().sinkListItem(listItemType).run()}
         disabled={isDisabled || !s.canSink}
         title="Indent list item"
       >

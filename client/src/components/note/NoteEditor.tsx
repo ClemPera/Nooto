@@ -48,8 +48,8 @@ export default function NoteEditor({ noteId, content, onChange, disabled }: Prop
           return createClipboardTextSerializer(current)(slice);
         },
       },
-      onUpdate: ({ editor }) => {
-        if (isSwitchingRef.current) return;
+      onUpdate: ({ editor, transaction }) => {
+        if (isSwitchingRef.current || !transaction.docChanged) return;
         dirtyRef.current = true;
 
         if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -115,6 +115,7 @@ export default function NoteEditor({ noteId, content, onChange, disabled }: Prop
   // Sync disabled state.
   useEffect(() => {
     if (!editor) return;
+    if (editor.isEditable === !disabled) return;
     editor.setEditable(!disabled);
   }, [disabled, editor]);
 
