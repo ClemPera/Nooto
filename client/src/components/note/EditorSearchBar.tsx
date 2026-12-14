@@ -30,6 +30,25 @@ export default function EditorSearchBar({ editor, open, onClose }: Props) {
     inputRef.current?.select();
   }, [open]);
 
+  // The editor keeps DOM focus in the search input, so ProseMirror refuses to
+  // scroll on its own; scroll the highlighted match into view instead.
+  useEffect(() => {
+    if (!open || !editor) return;
+    const frame = requestAnimationFrame(() => {
+      const match = editor.view.dom.querySelector<HTMLElement>(
+        ".find-and-replace-result-current",
+      );
+      const scroller = match?.closest<HTMLElement>(".note-editor");
+      if (!match || !scroller) return;
+      const rect = match.getBoundingClientRect();
+      const box = scroller.getBoundingClientRect();
+      if (rect.top < box.top || rect.bottom > box.bottom) {
+        scroller.scrollTop += rect.top - box.top - box.height / 2;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, open, info?.current]);
+
   if (!open) return null;
 
   const count = info?.count ?? 0;

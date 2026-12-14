@@ -202,6 +202,100 @@ describe("NoteEditor search", () => {
   });
 });
 
+describe("NoteEditor search scroll", () => {
+  it("scrolls the highlighted match into view even while the search input has focus", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    const rect = (top: number, bottom: number, height: number) =>
+      ({ top, bottom, height, left: 0, right: 0, width: 0, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+    const spy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains("find-and-replace-result-current")) return rect(800, 820, 20);
+        if (this.classList.contains("note-editor")) return rect(0, 400, 400);
+        return originalRect.call(this);
+      });
+
+    try {
+      const { container } = render(
+        <NoteEditor
+          noteId="search-scroll-1"
+          content={"alpha beta alpha"}
+          onChange={onChange}
+          disabled={false}
+        />,
+      );
+
+      await user.click(screen.getByTitle("Find in note (Ctrl+F)"));
+      const input = await screen.findByLabelText("Find in note");
+      await user.type(input, "alpha");
+
+      await waitFor(() => expect(screen.getByText(/^[01]\/2$/)).toBeInTheDocument(), {
+        timeout: 2000,
+      });
+      await user.click(screen.getByLabelText("Next match"));
+
+      const scroller = container.querySelector(".note-editor") as HTMLElement;
+      await waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0), { timeout: 2000 });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("NoteEditor table controls", () => {
+  it("inserts a table and adds a column from the toolbar", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+
+    const { container } = render(
+      <NoteEditor noteId="table-controls-1" content="start" onChange={onChange} disabled={false} />,
+    );
+
+    await user.click(screen.getByTitle("Insert table"));
+    await waitFor(() => expect(container.querySelector("table")).not.toBeNull());
+    expect(container.querySelectorAll("th")).toHaveLength(3);
+
+    const cell = container.querySelector("td") as HTMLElement;
+    await clickInEditor(cell, user);
+
+    const addColumn = await screen.findByTitle("Add column right");
+    await waitFor(() => expect(addColumn).not.toBeDisabled());
+    await user.click(addColumn);
+
+    await waitFor(() => expect(container.querySelectorAll("th")).toHaveLength(4));
+    await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 2000 });
+    expect(lastCallArg(onChange)).toContain("| --- | --- | --- | --- |");
+  });
+});
+
+describe("NoteEditor code block language", () => {
+  it("shows the language selector inside a code block and updates markdown", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+
+    const { container } = render(
+      <NoteEditor
+        noteId="code-lang-1"
+        content={"```\nfn main() {}\n```"}
+        onChange={onChange}
+        disabled={false}
+      />,
+    );
+
+    const code = container.querySelector("pre code") as HTMLElement;
+    await clickInEditor(code, user);
+
+    const select = await screen.findByLabelText("Code block language");
+    await user.selectOptions(select, "rust");
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 2000 });
+    expect(lastCallArg(onChange)).toContain("```rust");
+    await waitFor(() => expect(container.querySelector(".hljs-keyword")?.textContent).toBe("fn"));
+  });
+});
+
 describe("NoteEditor toolbar reactivity", () => {
   it("updates active button styles when the selection moves", async () => {
     const user = userEvent.setup();

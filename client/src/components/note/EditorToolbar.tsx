@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Bold,
   Code,
+  Columns3,
   Heading1,
   Heading2,
   Heading3,
@@ -15,12 +16,18 @@ import {
   Outdent,
   Quote,
   Redo2,
+  Rows3,
   Search,
   SquareCode,
   Strikethrough,
+  Table2,
+  TableColumnsSplit,
+  TableRowsSplit,
+  Trash2,
   Underline,
   Undo2,
 } from "lucide-react";
+import { codeBlockLanguages } from "../../lib/editor/tiptap/extensions";
 
 type Props = {
   editor: Editor | null;
@@ -69,6 +76,7 @@ export default function EditorToolbar({ editor, disabled, onOpenSearch }: Props)
     selector: ({ editor }) => {
       if (!editor) return null;
       const taskItem = editor.isActive("taskItem");
+      const codeBlock = editor.isActive("codeBlock");
       return {
         bold: editor.isActive("bold"),
         italic: editor.isActive("italic"),
@@ -82,7 +90,16 @@ export default function EditorToolbar({ editor, disabled, onOpenSearch }: Props)
         orderedList: editor.isActive("orderedList"),
         taskList: editor.isActive("taskList"),
         blockquote: editor.isActive("blockquote"),
-        codeBlock: editor.isActive("codeBlock"),
+        codeBlock,
+        codeBlockLanguage: codeBlock
+          ? String(editor.getAttributes("codeBlock").language ?? "")
+          : "",
+        tableActive: editor.isActive("table"),
+        canAddRow: editor.can().addRowAfter(),
+        canAddColumn: editor.can().addColumnAfter(),
+        canDeleteRow: editor.can().deleteRow(),
+        canDeleteColumn: editor.can().deleteColumn(),
+        canDeleteTable: editor.can().deleteTable(),
         canUndo: editor.can().undo(),
         canRedo: editor.can().redo(),
         canLift: editor.can().liftListItem(taskItem ? "taskItem" : "listItem"),
@@ -109,6 +126,13 @@ export default function EditorToolbar({ editor, disabled, onOpenSearch }: Props)
     taskList: false,
     blockquote: false,
     codeBlock: false,
+    codeBlockLanguage: "",
+    tableActive: false,
+    canAddRow: false,
+    canAddColumn: false,
+    canDeleteRow: false,
+    canDeleteColumn: false,
+    canDeleteTable: false,
     canUndo: false,
     canRedo: false,
     canLift: false,
@@ -263,6 +287,83 @@ export default function EditorToolbar({ editor, disabled, onOpenSearch }: Props)
       >
         <SquareCode className={iconClass} strokeWidth={2} />
       </ToolbarButton>
+
+      {s.codeBlock && (
+        <select
+          value={s.codeBlockLanguage}
+          onChange={(e) =>
+            editor
+              ?.chain()
+              .focus()
+              .updateAttributes("codeBlock", { language: e.target.value || null })
+              .run()
+          }
+          disabled={isDisabled}
+          title="Code block language"
+          aria-label="Code block language"
+          className="ml-0.5 max-w-[8rem] shrink-0 rounded border border-slate-700 bg-slate-900/70 py-0.5 pl-1.5 pr-1 text-xs text-slate-300 outline-none focus:border-slate-500 disabled:opacity-30"
+        >
+          <option value="">Plain</option>
+          {codeBlockLanguages.map((language) => (
+            <option key={language} value={language}>
+              {language}
+            </option>
+          ))}
+        </select>
+      )}
+
+      <Divider />
+
+      <ToolbarButton
+        onClick={() =>
+          editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+        }
+        disabled={isDisabled || s.tableActive}
+        title="Insert table"
+      >
+        <Table2 className={iconClass} strokeWidth={2} />
+      </ToolbarButton>
+
+      {s.tableActive && (
+        <>
+          <Divider />
+          <ToolbarButton
+            onClick={() => editor?.chain().focus().addRowAfter().run()}
+            disabled={isDisabled || !s.canAddRow}
+            title="Add row below"
+          >
+            <Rows3 className={iconClass} strokeWidth={2} />
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor?.chain().focus().addColumnAfter().run()}
+            disabled={isDisabled || !s.canAddColumn}
+            title="Add column right"
+          >
+            <Columns3 className={iconClass} strokeWidth={2} />
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor?.chain().focus().deleteRow().run()}
+            disabled={isDisabled || !s.canDeleteRow}
+            title="Delete row"
+          >
+            <TableRowsSplit className={iconClass} strokeWidth={2} />
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor?.chain().focus().deleteColumn().run()}
+            disabled={isDisabled || !s.canDeleteColumn}
+            title="Delete column"
+          >
+            <TableColumnsSplit className={iconClass} strokeWidth={2} />
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor?.chain().focus().deleteTable().run()}
+            disabled={isDisabled || !s.canDeleteTable}
+            title="Delete table"
+          >
+            <Trash2 className={iconClass} strokeWidth={2} />
+          </ToolbarButton>
+        </>
+      )}
 
       <Divider />
 

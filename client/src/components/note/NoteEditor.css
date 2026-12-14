@@ -90,6 +90,63 @@
   font-size: 0.875rem;
 }
 
+.note-editor .ProseMirror pre code .hljs-comment {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.note-editor .ProseMirror pre code .hljs-keyword,
+.note-editor .ProseMirror pre code .hljs-literal,
+.note-editor .ProseMirror pre code .hljs-meta {
+  color: #c084fc;
+}
+
+.note-editor .ProseMirror pre code .hljs-string {
+  color: #86efac;
+}
+
+.note-editor .ProseMirror pre code .hljs-number {
+  color: #fbbf24;
+}
+
+.note-editor .ProseMirror pre code .hljs-function,
+.note-editor .ProseMirror pre code .hljs-title {
+  color: #60a5fa;
+}
+
+.note-editor .ProseMirror pre code .hljs-attr,
+.note-editor .ProseMirror pre code .hljs-attribute,
+.note-editor .ProseMirror pre code .hljs-selector-class {
+  color: #fcd34d;
+}
+
+.note-editor .ProseMirror pre code .hljs-built_in {
+  color: #7dd3fc;
+}
+
+.note-editor .ProseMirror pre code .hljs-type {
+  color: #5eead4;
+}
+
+.note-editor .ProseMirror pre code .hljs-property {
+  color: #93c5fd;
+}
+
+.note-editor .ProseMirror pre code .hljs-variable,
+.note-editor .ProseMirror pre code .hljs-params {
+  color: #cbd5e1;
+}
+
+.note-editor .ProseMirror pre code .hljs-operator,
+.note-editor .ProseMirror pre code .hljs-punctuation {
+  color: #94a3b8;
+}
+
+.note-editor .ProseMirror pre code .hljs-tag,
+.note-editor .ProseMirror pre code .hljs-name {
+  color: #f87171;
+}
+
 .note-editor .ProseMirror blockquote {
   border-left: 3px solid #475569;
   padding-left: 1rem;
@@ -168,6 +225,11 @@
   font-weight: 600;
 }
 
+.note-editor .ProseMirror td p,
+.note-editor .ProseMirror th p {
+  margin-bottom: 0;
+}
+
 .note-editor .ProseMirror ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0;
@@ -177,13 +239,15 @@
   padding-left: 1.25rem;
 }
 
-.note-editor .ProseMirror li[data-type="taskItem"] {
+.note-editor .ProseMirror li[data-type="taskItem"],
+.note-editor .ProseMirror ul[data-type="taskList"] > li {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
 }
 
-.note-editor .ProseMirror li[data-type="taskItem"] > label {
+.note-editor .ProseMirror li[data-type="taskItem"] > label,
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label {
   display: flex;
   align-items: flex-start;
   flex-shrink: 0;
@@ -192,14 +256,16 @@
   cursor: pointer;
 }
 
-.note-editor .ProseMirror li[data-type="taskItem"] input[type="checkbox"] {
+.note-editor .ProseMirror li[data-type="taskItem"] input[type="checkbox"],
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label > input[type="checkbox"] {
   accent-color: #60a5fa;
   margin: 0.25rem 0 0;
   flex-shrink: 0;
   cursor: pointer;
 }
 
-.note-editor .ProseMirror li[data-type="taskItem"] > div {
+.note-editor .ProseMirror li[data-type="taskItem"] > div,
+.note-editor .ProseMirror ul[data-type="taskList"] > li > div {
   flex: 1;
   min-width: 0;
 }
