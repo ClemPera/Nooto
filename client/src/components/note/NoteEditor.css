@@ -79,6 +79,7 @@
   border-radius: 8px;
   padding: 1rem;
   margin-bottom: 0.75rem;
+  max-width: 100%;
   overflow-x: auto;
 }
 
@@ -129,4 +130,95 @@
   color: #475569;
   pointer-events: none;
   height: 0;
+}
+
+.note-editor .ProseMirror u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.note-editor .ProseMirror .tableWrapper {
+  overflow-x: auto;
+  max-width: 100%;
+  margin-bottom: 0.75rem;
+}
+
+.note-editor .ProseMirror table {
+  border-collapse: collapse;
+  table-layout: auto;
+  width: 100%;
+  max-width: 100%;
+}
+
+.note-editor .ProseMirror th,
+.note-editor .ProseMirror td {
+  border: 1px solid #334155;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 5rem;
+}
+
+.note-editor .ProseMirror th {
+  background: #243044;
+  color: #f1f5f9;
+  font-weight: 600;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] ul[data-type="taskList"] {
+  padding-left: 1.25rem;
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] > label {
+  display: flex;
+  align-items: flex-start;
+  flex-shrink: 0;
+  min-height: 1.5rem;
+  padding-top: 0.15rem;
+  cursor: pointer;
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] input[type="checkbox"] {
+  accent-color: #60a5fa;
+  margin: 0.25rem 0 0;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] > div p {
+  margin-bottom: 0;
+}
+
+.note-editor .ProseMirror li[data-checked="true"] > div {
+  color: #64748b;
+  text-decoration: line-through;
+}
+
+.note-editor .ProseMirror .find-and-replace-result {
+  background: rgba(250, 204, 21, 0.25);
+  border-radius: 2px;
+}
+
+.note-editor .ProseMirror .find-and-replace-result-current {
+  background: rgba(250, 204, 21, 0.6);
+  color: #0f172a;
 }
