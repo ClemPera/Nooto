@@ -12,50 +12,53 @@ function isSameList(a: Node, b: Node): boolean {
   );
 }
 
-type Processed = { node: Node; changed: boolean };
+type Merge = {
+  insertAt: number;
+  content: Fragment;
+  deleteFrom: number;
+  deleteTo: number;
+};
 
-function processNode(node: Node): Processed {
-  if (node.isTextblock || node.isLeaf || node.childCount === 0) {
-    return { node, changed: false };
-  }
+type Child = { node: Node; pos: number };
 
-  let changed = false;
-  const children: Node[] = [];
-
-  node.forEach((child) => {
-    const result = processNode(child);
-    if (result.changed) changed = true;
-    children.push(result.node);
+// contentPos is the absolute position where the node's content starts.
+function collectMerges(node: Node, contentPos: number, merges: Merge[]): void {
+  const children: Child[] = [];
+  node.forEach((child, offset) => {
+    children.push({ node: child, pos: contentPos + offset });
   });
 
-  const merged: Node[] = [];
-  for (const child of children) {
-    const previous = merged[merged.length - 1];
-    if (previous && isSameList(previous, child)) {
-      merged[merged.length - 1] = previous.type.create(
-        previous.attrs,
-        previous.content.append(child.content),
-        previous.marks,
-      );
-      changed = true;
-    } else {
-      merged.push(child);
+  let i = 0;
+  while (i < children.length) {
+    const first = children[i];
+    if (!LIST_TYPES.has(first.node.type.name)) {
+      collectMerges(first.node, first.pos + 1, merges);
+      i += 1;
+      continue;
     }
-  }
 
-  if (!changed) return { node, changed: false };
-  return {
-    node: node.type.create(node.attrs, Fragment.fromArray(merged), node.marks),
-    changed: true,
-  };
+    let end = i + 1;
+    let added = Fragment.empty;
+    while (end < children.length && isSameList(first.node, children[end].node)) {
+      added = added.append(children[end].node.content);
+      end += 1;
+    }
+
+    if (end > i + 1) {
+      merges.push({
+        insertAt: first.pos + 1 + first.node.content.size,
+        content: added,
+        deleteFrom: children[i + 1].pos,
+        deleteTo: children[end - 1].pos + children[end - 1].node.nodeSize,
+      });
+    }
+
+    collectMerges(first.node, first.pos + 1, merges);
+    i = end;
+  }
 }
 
 // Merges directly adjacent lists of the same type and attrs, recursing into block containers.
-export function joinAdjacentLists(doc: Node): Node | null {
-  const result = processNode(doc);
-  return result.changed ? result.node : null;
-}
-
 export const JoinLists: Extension = Extension.create({
   name: "joinLists",
 
@@ -65,10 +68,17 @@ export const JoinLists: Extension = Extension.create({
         appendTransaction: (transactions, _oldState, newState) => {
           if (!transactions.some((t) => t.docChanged)) return null;
 
-          const joined = joinAdjacentLists(newState.doc);
-          if (!joined) return null;
+          const merges: Merge[] = [];
+          collectMerges(newState.doc, 0, merges);
+          if (merges.length === 0) return null;
 
-          const tr = newState.tr.replaceWith(0, newState.doc.content.size, joined.content);
+          const tr = newState.tr;
+          // Apply back to front so earlier positions stay valid.
+          for (let i = merges.length - 1; i >= 0; i -= 1) {
+            const merge = merges[i];
+            tr.delete(merge.deleteFrom, merge.deleteTo);
+            tr.insert(merge.insertAt, merge.content);
+          }
 
           // A merge can leave the caret on a block boundary; move it into the nearest textblock.
           if (!tr.selection.$from.parent.isTextblock) {
