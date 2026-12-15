@@ -2,6 +2,7 @@ import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
 import { editorExtensions } from "../../lib/editor/tiptap/extensions";
 import { createClipboardTextSerializer } from "../../lib/editor/tiptap/markdownClipboard";
+import { hasMarkdownTable } from "../../lib/markdown/hasMarkdownTable";
 import EditorToolbar from "./EditorToolbar";
 import EditorSearchBar from "./EditorSearchBar";
 import "./NoteEditor.css";
@@ -36,9 +37,13 @@ export default function NoteEditor({ noteId, content, onChange, disabled }: Prop
       editorProps: {
         handlePaste: (_view, event) => {
           const clipboardData = event.clipboardData;
-          if (!clipboardData || clipboardData.getData("text/html")) return false;
+          if (!clipboardData) return false;
+          const html = clipboardData.getData("text/html");
           const text = clipboardData.getData("text/plain");
           if (!text) return false;
+          // Some apps wrap plain text in trivial HTML; keep the markdown when it
+          // carries a table that the HTML does not.
+          if (html && (/<table[\s>]/i.test(html) || !hasMarkdownTable(text))) return false;
           editorRef.current?.commands.insertContent(text, { contentType: "markdown" });
           return true;
         },
