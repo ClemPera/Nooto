@@ -203,7 +203,7 @@ export default function Home() {
         callbacks={callbacks}
       />
 
-      <div className="flex-1 flex flex-col bg-slate-900">
+      <div className="flex-1 flex flex-col bg-slate-900 min-w-0">
         {currentNote ? (
           <>
             <NoteHeader

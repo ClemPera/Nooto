@@ -134,7 +134,7 @@ export default function NoteEditor({ noteId, content, onChange, disabled }: Prop
 
   return (
     <div
-      className="flex flex-col h-full"
+      className="flex flex-col h-full min-w-0"
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
           e.preventDefault();
