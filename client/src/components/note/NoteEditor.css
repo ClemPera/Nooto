@@ -204,6 +204,34 @@
   margin-bottom: 0.75rem;
 }
 
+/* Classic scrollbar stays visible and draggable instead of overlay-style hiding. */
+.note-editor .ProseMirror .tableWrapper::-webkit-scrollbar {
+  height: 12px;
+}
+
+.note-editor .ProseMirror .tableWrapper::-webkit-scrollbar-track {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 999px;
+}
+
+.note-editor .ProseMirror .tableWrapper::-webkit-scrollbar-thumb {
+  background: #475569;
+  border: 2px solid #1e293b;
+  border-radius: 999px;
+}
+
+.note-editor .ProseMirror .tableWrapper::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .note-editor .ProseMirror .tableWrapper {
+    scrollbar-width: thin;
+    scrollbar-color: #475569 #1e293b;
+  }
+}
+
 /* min-content still widens multi-column tables; the clamp keeps prose wrapping */
 .note-editor .ProseMirror table {
   border-collapse: collapse;
