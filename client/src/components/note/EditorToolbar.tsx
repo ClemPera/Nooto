@@ -301,11 +301,13 @@ export default function EditorToolbar({ editor, disabled, onOpenSearch }: Props)
           disabled={isDisabled}
           title="Code block language"
           aria-label="Code block language"
-          className="ml-0.5 max-w-[8rem] shrink-0 rounded border border-slate-700 bg-slate-900/70 py-0.5 pl-1.5 pr-1 text-xs text-slate-300 outline-none focus:border-slate-500 disabled:opacity-30"
+          className="ml-0.5 max-w-[8rem] shrink-0 rounded border border-slate-700 bg-slate-900/70 py-0.5 pl-1.5 pr-1 text-xs text-slate-300 outline-none [color-scheme:dark] focus:border-slate-500 disabled:opacity-30"
         >
-          <option value="">Plain</option>
+          <option value="" className="bg-slate-900 text-slate-200">
+            Plain
+          </option>
           {codeBlockLanguages.map((language) => (
-            <option key={language} value={language}>
+            <option key={language} value={language} className="bg-slate-900 text-slate-200">
               {language}
             </option>
           ))}

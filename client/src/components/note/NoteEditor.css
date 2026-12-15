@@ -6,6 +6,7 @@
   line-height: 1.5;
   min-width: 0;
   width: 100%;
+  max-width: 100%;
   overflow-wrap: break-word;
   word-break: break-word;
 }
@@ -195,15 +196,20 @@
 }
 
 .note-editor .ProseMirror .tableWrapper {
-  overflow-x: auto;
+  width: 100%;
   max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
   margin-bottom: 0.75rem;
 }
 
+/* min-content still widens multi-column tables; the clamp keeps prose wrapping */
 .note-editor .ProseMirror table {
   border-collapse: collapse;
   table-layout: auto;
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   max-width: 100%;
 }
 
@@ -252,16 +258,45 @@
   align-items: flex-start;
   flex-shrink: 0;
   min-height: 1.5rem;
-  padding-top: 0.15rem;
   cursor: pointer;
 }
 
 .note-editor .ProseMirror li[data-type="taskItem"] input[type="checkbox"],
 .note-editor .ProseMirror ul[data-type="taskList"] > li > label > input[type="checkbox"] {
-  accent-color: #60a5fa;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1.05rem;
+  height: 1.05rem;
   margin: 0.25rem 0 0;
   flex-shrink: 0;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  background-color: transparent;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 0.75rem;
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] input[type="checkbox"]:hover,
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label > input[type="checkbox"]:hover {
+  border-color: #64748b;
+  background-color: rgba(148, 163, 184, 0.15);
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] input[type="checkbox"]:focus-visible,
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label > input[type="checkbox"]:focus-visible {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4);
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] input[type="checkbox"]:checked,
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label > input[type="checkbox"]:checked {
+  background-color: #3b82f6;
+  border-color: #3b82f6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 .note-editor .ProseMirror li[data-type="taskItem"] > div,
