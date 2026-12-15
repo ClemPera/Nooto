@@ -264,7 +264,7 @@ describe("NoteEditor table scrollbar", () => {
       .spyOn(HTMLElement.prototype, "getBoundingClientRect")
       .mockImplementation(function (this: HTMLElement) {
         if (this.classList.contains("tableWrapper")) return rect(20, 200, 100);
-        if (this.classList.contains("note-table-scrollbar")) return rect(20, 200, 16);
+        if (this.classList.contains("note-table-scrollbar")) return rect(20, 200, 24);
         return originalRect.call(this);
       });
 

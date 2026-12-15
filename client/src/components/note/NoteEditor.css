@@ -210,37 +210,64 @@
   display: none;
 }
 
+/* 24px hit area around an 8px track keeps the slim bar easy to drag. */
 .note-table-scrollbar {
   position: fixed;
   bottom: env(safe-area-inset-bottom, 0px);
   z-index: 30;
-  height: 16px;
-  border-radius: 999px;
-  background: #1e293b;
-  box-shadow: 0 0 0 1px #334155, 0 -2px 8px rgba(0, 0, 0, 0.35);
+  height: 24px;
   cursor: pointer;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
 
-.note-table-scrollbar-thumb {
-  height: 100%;
+.note-table-scrollbar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 8px;
   border-radius: 999px;
-  background: #475569;
+  background: #1e293b;
+  box-shadow: 0 0 0 1px #334155;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.note-table-scrollbar-thumb {
+  position: relative;
+  z-index: 1;
+  height: 100%;
   cursor: grab;
   touch-action: none;
-  transition: background-color 120ms ease;
   will-change: transform;
 }
 
-.note-table-scrollbar-thumb:hover {
+.note-table-scrollbar-thumb::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 8px;
+  border-radius: 999px;
+  background: #475569;
+  transform: translateY(-50%);
+  transition: background-color 120ms ease;
+}
+
+.note-table-scrollbar-thumb:hover::before {
   background: #64748b;
 }
 
 .note-table-scrollbar-thumb:active {
-  background: #64748b;
   cursor: grabbing;
+}
+
+.note-table-scrollbar-thumb:active::before {
+  background: #64748b;
 }
 
 /* min-content still widens multi-column tables; the clamp keeps prose wrapping */
