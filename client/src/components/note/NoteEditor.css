@@ -202,34 +202,45 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   margin-bottom: 0.75rem;
+  scrollbar-width: none;
 }
 
-/* Classic scrollbar stays visible and draggable instead of overlay-style hiding. */
+/* Native scrollbar stays hidden; TableScrollbar pins a reachable one to the viewport. */
 .note-editor .ProseMirror .tableWrapper::-webkit-scrollbar {
-  height: 12px;
+  display: none;
 }
 
-.note-editor .ProseMirror .tableWrapper::-webkit-scrollbar-track {
+.note-table-scrollbar {
+  position: fixed;
+  bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 30;
+  height: 16px;
+  border-radius: 999px;
   background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 999px;
+  box-shadow: 0 0 0 1px #334155, 0 -2px 8px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.note-editor .ProseMirror .tableWrapper::-webkit-scrollbar-thumb {
+.note-table-scrollbar-thumb {
+  height: 100%;
+  border-radius: 999px;
   background: #475569;
-  border: 2px solid #1e293b;
-  border-radius: 999px;
+  cursor: grab;
+  touch-action: none;
+  transition: background-color 120ms ease;
+  will-change: transform;
 }
 
-.note-editor .ProseMirror .tableWrapper::-webkit-scrollbar-thumb:hover {
+.note-table-scrollbar-thumb:hover {
   background: #64748b;
 }
 
-@supports not selector(::-webkit-scrollbar) {
-  .note-editor .ProseMirror .tableWrapper {
-    scrollbar-width: thin;
-    scrollbar-color: #475569 #1e293b;
-  }
+.note-table-scrollbar-thumb:active {
+  background: #64748b;
+  cursor: grabbing;
 }
 
 /* min-content still widens multi-column tables; the clamp keeps prose wrapping */

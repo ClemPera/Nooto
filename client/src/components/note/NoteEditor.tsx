@@ -5,6 +5,7 @@ import { createClipboardTextSerializer } from "../../lib/editor/tiptap/markdownC
 import { hasMarkdownTable } from "../../lib/markdown/hasMarkdownTable";
 import EditorToolbar from "./EditorToolbar";
 import EditorSearchBar from "./EditorSearchBar";
+import TableScrollbar from "./TableScrollbar";
 import "./NoteEditor.css";
 
 type Props = {
@@ -156,6 +157,7 @@ export default function NoteEditor({ noteId, content, onChange, disabled }: Prop
         editor={editor}
         className="note-editor flex-1 overflow-y-auto overflow-x-hidden min-w-0 px-6 py-5"
       />
+      <TableScrollbar editor={editor} />
     </div>
   );
 }

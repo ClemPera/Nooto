@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, waitFor, screen } from "@testing-library/react";
+import { render, waitFor, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MarkdownManager } from "@tiptap/markdown";
 import NoteEditor from "../NoteEditor";
@@ -238,6 +238,79 @@ describe("NoteEditor search scroll", () => {
 
       const scroller = container.querySelector(".note-editor") as HTMLElement;
       await waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0), { timeout: 2000 });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("NoteEditor table scrollbar", () => {
+  it("pins a draggable scrollbar for the active overflowing table and hides it outside", async () => {
+    const user = userEvent.setup();
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    const rect = (left: number, width: number, height: number) =>
+      ({
+        top: 0,
+        bottom: height,
+        left,
+        right: left + width,
+        width,
+        height,
+        x: left,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const spy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains("tableWrapper")) return rect(20, 200, 100);
+        if (this.classList.contains("note-table-scrollbar")) return rect(20, 200, 16);
+        return originalRect.call(this);
+      });
+
+    try {
+      const { container } = render(
+        <NoteEditor
+          noteId="table-scrollbar-1"
+          content={"outside\n\n| a | b |\n| --- | --- |\n| 1 | 2 |"}
+          onChange={vi.fn()}
+          disabled={false}
+        />,
+      );
+      const wrapper = container.querySelector(".tableWrapper") as HTMLElement;
+      Object.defineProperty(wrapper, "clientWidth", { configurable: true, value: 200 });
+      Object.defineProperty(wrapper, "scrollWidth", {
+        configurable: true,
+        writable: true,
+        value: 600,
+      });
+
+      const cell = container.querySelector("td") as HTMLElement;
+      await clickInEditor(cell, user);
+
+      const bar = await waitFor(() => {
+        const el = container.querySelector(".note-table-scrollbar");
+        expect(el).not.toBeNull();
+        return el as HTMLElement;
+      });
+      expect(bar).toHaveStyle({ left: "20px", width: "200px" });
+
+      const thumb = bar.querySelector(".note-table-scrollbar-thumb") as HTMLElement;
+      fireEvent.pointerDown(thumb, { button: 0, clientX: 40, pointerId: 1 });
+      fireEvent.pointerMove(window, { clientX: 140, pointerId: 1 });
+      fireEvent.pointerUp(window, { pointerId: 1 });
+
+      await waitFor(() => expect(wrapper.scrollLeft).toBeGreaterThan(0));
+      expect(wrapper.scrollLeft).toBeCloseTo(300, 0);
+
+      wrapper.scrollLeft = 0;
+      fireEvent.scroll(wrapper);
+      fireEvent.pointerDown(bar, { button: 0, clientX: 200, pointerId: 2 });
+      await waitFor(() => expect(wrapper.scrollLeft).toBeGreaterThan(0));
+
+      const paragraph = container.querySelector(".ProseMirror p") as HTMLElement;
+      await clickInEditor(paragraph, user);
+      await waitFor(() => expect(container.querySelector(".note-table-scrollbar")).toBeNull());
     } finally {
       spy.mockRestore();
     }
