@@ -4,7 +4,7 @@
   "version": "0.3.0",
   "identifier": "com.nooto.app",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "npm run dev -- --bypass-lock",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
