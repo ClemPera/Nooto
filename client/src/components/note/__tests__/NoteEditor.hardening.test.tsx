@@ -341,6 +341,31 @@ describe("NoteEditor table controls", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 2000 });
     expect(lastCallArg(onChange)).toContain("| --- | --- | --- | --- |");
   });
+
+  it("does not insert a table when the grayed insert button is pressed inside a table", async () => {
+    const user = userEvent.setup();
+
+    const { container } = render(
+      <NoteEditor
+        noteId="table-controls-2"
+        content="start"
+        onChange={vi.fn()}
+        disabled={false}
+      />,
+    );
+
+    await user.click(screen.getByTitle("Insert table"));
+    await waitFor(() => expect(container.querySelectorAll("table")).toHaveLength(1));
+
+    const cell = container.querySelector("td") as HTMLElement;
+    await clickInEditor(cell, user);
+
+    const insertTable = screen.getByTitle("Insert table");
+    await waitFor(() => expect(insertTable).toBeDisabled());
+    fireEvent.pointerDown(insertTable);
+
+    expect(container.querySelectorAll("table")).toHaveLength(1);
+  });
 });
 
 describe("NoteEditor code block language", () => {

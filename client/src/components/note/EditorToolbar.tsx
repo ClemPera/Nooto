@@ -47,6 +47,7 @@ function ToolbarButton({ onClick, active, disabled, title, children }: ToolbarBu
   return (
     <button
       onPointerDown={(e) => {
+        if (disabled) return;
         e.preventDefault();
         onClick();
       }}
