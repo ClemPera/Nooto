@@ -1,0 +1,10 @@
+- Loading, scrolling or writing on long notes is now faster.
+- Tables and checkboxes are now supported.
+- Ability to search inside a note.
+- Code blocks with syntax highlighting and language picker.
+- Redesigned toolbar with clearer icons.
+- Paste and copy as Markdown, including tables.
+- Fixed various bugs editor.
+- And more!
+
+See full changelog on Github
