@@ -1,7 +1,7 @@
-import type { Extensions, MarkdownTokenizer } from "@tiptap/core";
+import { generateHTML, type Extensions, type JSONContent, type MarkdownTokenizer } from "@tiptap/core";
 import { Markdown } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
-import { TableKit } from "@tiptap/extension-table";
+import { Table, TableKit, renderTableToMarkdown } from "@tiptap/extension-table";
 import { TaskList } from "@tiptap/extension-task-list";
 import { TaskItem } from "@tiptap/extension-task-item";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
@@ -64,10 +64,25 @@ const FastTaskList = TaskList.extend({
   },
 });
 
+function hasNestedTable(node: JSONContent): boolean {
+  return (node.content ?? []).some(
+    (child) => child.type === "table" || hasNestedTable(child),
+  );
+}
+
+// GFM cells cannot carry nested tables, so tables containing one round-trip as HTML.
+const NestedTable = Table.extend({
+  renderMarkdown(node, helpers) {
+    if (!hasNestedTable(node)) return renderTableToMarkdown(node, helpers);
+    return `\n${generateHTML({ type: "doc", content: [node] }, editorExtensions)}\n`;
+  },
+});
+
 export const editorExtensions: Extensions = [
   StarterKit.configure({ codeBlock: false }),
   Markdown.configure({ markedOptions: { gfm: true } }),
-  TableKit.configure({ table: { resizable: false } }),
+  TableKit.configure({ table: false }),
+  NestedTable.configure({ resizable: false }),
   FastTaskList,
   TaskItem.configure({ nested: true, HTMLAttributes: { "data-type": "taskItem" } }),
   CodeBlockLowlight.configure({ lowlight }),

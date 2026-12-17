@@ -320,7 +320,7 @@ export default function EditorToolbar({ editor, disabled, onOpenSearch }: Props)
         onClick={() =>
           editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
         }
-        disabled={isDisabled || s.tableActive}
+        disabled={isDisabled}
         title="Insert table"
       >
         <Table2 className={iconClass} strokeWidth={2} />
