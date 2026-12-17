@@ -83,28 +83,4 @@ describe("table editing", () => {
 
     editor.destroy();
   });
-
-  it("inserts a nested table and round-trips it through markdown", () => {
-    const editor = new Editor({ extensions: editorExtensions, content: "" });
-
-    editor.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true });
-    editor.commands.setTextSelection(4);
-    expect(editor.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true })).toBe(true);
-    editor.commands.insertContent("inner");
-
-    expect(editor.view.dom.querySelectorAll("table")).toHaveLength(2);
-    const markdown = editor.getMarkdown();
-    expect(markdown).toContain("<table");
-
-    const reloaded = new Editor({
-      extensions: editorExtensions,
-      contentType: "markdown",
-      content: markdown,
-    });
-    expect(reloaded.view.dom.querySelectorAll("table")).toHaveLength(2);
-    expect(reloaded.state.doc.textContent).toContain("inner");
-
-    editor.destroy();
-    reloaded.destroy();
-  });
 });

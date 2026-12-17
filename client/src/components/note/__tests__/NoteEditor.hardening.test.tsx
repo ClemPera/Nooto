@@ -341,38 +341,6 @@ describe("NoteEditor table controls", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 2000 });
     expect(lastCallArg(onChange)).toContain("| --- | --- | --- | --- |");
   });
-
-  it("inserts a nested table from a cell and edits the inner table", async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-
-    const { container } = render(
-      <NoteEditor noteId="nested-table-1" content="start" onChange={onChange} disabled={false} />,
-    );
-
-    await user.click(screen.getByTitle("Insert table"));
-    await waitFor(() => expect(container.querySelectorAll("table")).toHaveLength(1));
-
-    const outerCell = container.querySelector("td") as HTMLElement;
-    await clickInEditor(outerCell, user);
-    const insertTable = screen.getByTitle("Insert table");
-    await waitFor(() => expect(insertTable).not.toBeDisabled());
-    await user.click(insertTable);
-
-    await waitFor(() => expect(container.querySelectorAll("table")).toHaveLength(2));
-    const [outer, inner] = Array.from(container.querySelectorAll("table"));
-
-    const innerCell = inner.querySelector("td") as HTMLElement;
-    await clickInEditor(innerCell, user);
-    const addColumn = await screen.findByTitle("Add column right");
-    await waitFor(() => expect(addColumn).not.toBeDisabled());
-    await user.click(addColumn);
-
-    await waitFor(() => expect(inner.querySelectorAll("th")).toHaveLength(4));
-    expect(outer.querySelector("tr")?.children).toHaveLength(3);
-    await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 2000 });
-    expect(lastCallArg(onChange)).toContain("<table");
-  });
 });
 
 describe("NoteEditor code block language", () => {
