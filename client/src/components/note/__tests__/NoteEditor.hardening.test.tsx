@@ -429,6 +429,39 @@ describe("NoteEditor toolbar reactivity", () => {
 });
 
 describe("NoteEditor remote content updates", () => {
+  it("applies remote content while the editor is focused and idle", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+
+    const { container, rerender } = render(
+      <NoteEditor noteId="remote-2" content="old" onChange={onChange} disabled={false} />,
+    );
+    const editable = getEditable(container);
+    await user.click(editable);
+
+    rerender(<NoteEditor noteId="remote-2" content="from other device" onChange={onChange} disabled={false} />);
+
+    await waitFor(() => expect(editable.textContent).toContain("from other device"));
+    expect(editable.textContent).not.toContain("old");
+  });
+
+  it("applies remote content while focused once local edits are saved", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+
+    const { container, rerender } = render(
+      <NoteEditor noteId="remote-3" content="old" onChange={onChange} disabled={false} />,
+    );
+    const editable = getEditable(container);
+    editable.focus();
+    await user.type(editable, "x");
+    await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 2000 });
+
+    rerender(<NoteEditor noteId="remote-3" content="from other device" onChange={onChange} disabled={false} />);
+
+    await waitFor(() => expect(editable.textContent).toContain("from other device"));
+  });
+
   it("applies remote content when idle and preserves local edits", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

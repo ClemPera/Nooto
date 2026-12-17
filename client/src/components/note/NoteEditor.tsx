@@ -103,9 +103,11 @@ export default function NoteEditor({ noteId, content, onChange, disabled }: Prop
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     if (content === lastContentRef.current) return;
-    // Never clobber local edits or an active selection.
-    if (dirtyRef.current || editor.isFocused || !editor.state.selection.empty) return;
+    // Never clobber unsaved local edits.
+    if (dirtyRef.current) return;
 
+    const selection = editor.state.selection;
+    const wasFocused = editor.isFocused;
     isSwitchingRef.current = true;
     lastContentRef.current = content;
     if (debounceRef.current) {
@@ -113,6 +115,11 @@ export default function NoteEditor({ noteId, content, onChange, disabled }: Prop
       debounceRef.current = null;
     }
     editor.commands.setContent(content, { emitUpdate: false, contentType: "markdown" });
+    if (wasFocused && selection.empty) {
+      const end = editor.state.doc.content.size;
+      const pos = Math.min(selection.from, end);
+      editor.commands.setTextSelection(pos);
+    }
     Promise.resolve().then(() => {
       isSwitchingRef.current = false;
     });

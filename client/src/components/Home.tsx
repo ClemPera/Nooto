@@ -1,5 +1,5 @@
 import { handleCommandError } from "../lib/errors";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useGeneral } from "../store/general";
 import { useModals } from "../store/modals";
 import { invoke } from "@tauri-apps/api/core";
@@ -17,23 +17,57 @@ export default function Home() {
   const { workspace, notes, setNotes } = useGeneral();
   const { setShowDeleteNoteConfirm } = useModals();
   const [currentNote, setCurrentNote] = useState<NoteContent | null>(null);
+  const currentNoteRef = useRef<NoteContent | null>(null);
+  currentNoteRef.current = currentNote;
+  const noteRequestRef = useRef(0);
+  const localEditRef = useRef(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showDeleted, setShowDeleted] = useState(false);
 
+  /** Fetches the full decrypted content of a note and sets it as the current note. */
+  const get_note = useCallback(async (id: string) => {
+    const request = ++noteRequestRef.current;
+    const editVersion = localEditRef.current;
+    try {
+      const note = (await invoke("get_note", { id })) as NoteContent;
+      if (request !== noteRequestRef.current) return;
+      const active = currentNoteRef.current;
+      // Keep local edits made while the fetch was in flight.
+      if (active && active.id === id && localEditRef.current !== editVersion) return;
+      setCurrentNote(note);
+      trace("note received: " + note.id);
+    } catch (error) {
+      if (request === noteRequestRef.current) handleCommandError(error);
+    }
+  }, []);
+
+  const clearCurrentNote = useCallback(() => {
+    noteRequestRef.current += 1;
+    currentNoteRef.current = null;
+    setCurrentNote(null);
+  }, []);
+
   useEffect(() => {
+    let cancelled = false;
     let unlisten: (() => void) | undefined;
     listen<Note[]>("new_note_metadata", (event) => {
       const received = event.payload;
       setNotes(received);
-      if (currentNote) {
-        const updated = received.find((n) => n.id === currentNote.id);
-        if (updated && updated.updated_at !== currentNote.updated_at) {
-          get_note(updated.id);
-        }
+      const active = currentNoteRef.current;
+      if (!active) return;
+      const updated = received.find((n) => n.id === active.id);
+      if (updated && updated.updated_at !== active.updated_at) {
+        void get_note(updated.id);
       }
-    }).then((fn) => { unlisten = fn; });
-    return () => { unlisten?.(); };
-  }, [currentNote]);
+    }).then((fn) => {
+      if (cancelled) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [get_note, setNotes]);
 
   useEffect(() => {
     if (workspace) {
@@ -46,15 +80,15 @@ export default function Home() {
   useEffect(() => {
     if (!currentNote) return;
     const inList = notes.find((n) => n.id === currentNote.id);
-    if (!inList || inList.deleted !== showDeleted) setCurrentNote(null);
-  }, [notes]);
+    if (!inList || inList.deleted !== showDeleted) clearCurrentNote();
+  }, [notes, currentNote, showDeleted, clearCurrentNote]);
 
   // When switching tabs, clear current note if it doesn't belong to the new tab
   useEffect(() => {
     if (!currentNote) return;
     const inList = notes.find((n) => n.id === currentNote.id);
-    if (inList && inList.deleted !== showDeleted) setCurrentNote(null);
-  }, [showDeleted]);
+    if (inList && inList.deleted !== showDeleted) clearCurrentNote();
+  }, [showDeleted, currentNote, notes, clearCurrentNote]);
 
   /** Fetches all note metadata for the active workspace and updates the store. */
   function get_notes_metadata() {
@@ -67,18 +101,12 @@ export default function Home() {
 
   /** Opens the last note the user had open when a workspace loads. */
   function get_latest_note() {
-    if (currentNote) return;
+    if (currentNoteRef.current) return;
     invoke("get_latest_note_id")
-      .then((id) => { if (id) get_note(id as string); })
-      .catch(handleCommandError);
-  }
-
-  /** Fetches the full decrypted content of a note and sets it as the current note. */
-  async function get_note(id: string) {
-    await invoke("get_note", { id })
-      .then((note) => {
-        setCurrentNote(note as NoteContent);
-        trace("note received: " + (note as NoteContent).id);
+      .then((id) => {
+        if (id && noteRequestRef.current === 0 && !currentNoteRef.current) {
+          void get_note(id as string);
+        }
       })
       .catch(handleCommandError);
   }
@@ -117,8 +145,12 @@ export default function Home() {
             get_notes_metadata();
             // If the toggled note is currently open, sync its pinned state
             // so the NoteHeader updates immediately without a reload.
-            if (currentNote && currentNote.id === note.id) {
-              setCurrentNote({ ...currentNote, pinned: !note.pinned });
+            const active = currentNoteRef.current;
+            if (active && active.id === note.id) {
+              const updated = { ...active, pinned: !note.pinned };
+              localEditRef.current += 1;
+              currentNoteRef.current = updated;
+              setCurrentNote(updated);
             }
           })
       )
@@ -127,8 +159,11 @@ export default function Home() {
 
   /** Toggles the pinned state of the currently open note. */
   async function toggle_pin_current() {
-    if (!currentNote) return;
-    const note: NoteContent = { ...currentNote, pinned: !currentNote.pinned };
+    const active = currentNoteRef.current;
+    if (!active) return;
+    const note: NoteContent = { ...active, pinned: !active.pinned };
+    localEditRef.current += 1;
+    currentNoteRef.current = note;
     setCurrentNote(note);
     await invoke("edit_note", { note }).catch(handleCommandError);
     get_notes_metadata();
@@ -136,15 +171,22 @@ export default function Home() {
 
   /** Saves updated note content; skips the call if content hasn't changed. */
   async function edit_note(content: string) {
-    if (!currentNote || currentNote.content === content) return;
-    const note: NoteContent = { ...currentNote, content };
+    const active = currentNoteRef.current;
+    if (!active || active.content === content) return;
+    const note: NoteContent = { ...active, content };
+    localEditRef.current += 1;
+    currentNoteRef.current = note;
     setCurrentNote(note);
     invoke("edit_note", { note }).catch(handleCommandError);
   }
 
   /** Updates the note title and refreshes the sidebar metadata. */
   async function edit_note_title(title: string) {
-    const note: NoteContent = { ...currentNote!, title };
+    const active = currentNoteRef.current;
+    if (!active) return;
+    const note: NoteContent = { ...active, title };
+    localEditRef.current += 1;
+    currentNoteRef.current = note;
     setCurrentNote(note);
     await invoke("edit_note", { note }).catch(handleCommandError);
     get_notes_metadata();
@@ -153,7 +195,7 @@ export default function Home() {
   /** Restores a soft-deleted note and clears the current selection. */
   async function restore_note(id: string) {
     await invoke("restore_note", { id }).catch(handleCommandError);
-    setCurrentNote(null);
+    clearCurrentNote();
     get_notes_metadata();
   }
 
