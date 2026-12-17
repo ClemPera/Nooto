@@ -6,6 +6,7 @@
   line-height: 1.5;
   min-width: 0;
   width: 100%;
+  max-width: 100%;
   overflow-wrap: break-word;
   word-break: break-word;
 }
@@ -79,6 +80,7 @@
   border-radius: 8px;
   padding: 1rem;
   margin-bottom: 0.75rem;
+  max-width: 100%;
   overflow-x: auto;
 }
 
@@ -87,6 +89,63 @@
   color: #e2e8f0;
   padding: 0;
   font-size: 0.875rem;
+}
+
+.note-editor .ProseMirror pre code .hljs-comment {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.note-editor .ProseMirror pre code .hljs-keyword,
+.note-editor .ProseMirror pre code .hljs-literal,
+.note-editor .ProseMirror pre code .hljs-meta {
+  color: #c084fc;
+}
+
+.note-editor .ProseMirror pre code .hljs-string {
+  color: #86efac;
+}
+
+.note-editor .ProseMirror pre code .hljs-number {
+  color: #fbbf24;
+}
+
+.note-editor .ProseMirror pre code .hljs-function,
+.note-editor .ProseMirror pre code .hljs-title {
+  color: #60a5fa;
+}
+
+.note-editor .ProseMirror pre code .hljs-attr,
+.note-editor .ProseMirror pre code .hljs-attribute,
+.note-editor .ProseMirror pre code .hljs-selector-class {
+  color: #fcd34d;
+}
+
+.note-editor .ProseMirror pre code .hljs-built_in {
+  color: #7dd3fc;
+}
+
+.note-editor .ProseMirror pre code .hljs-type {
+  color: #5eead4;
+}
+
+.note-editor .ProseMirror pre code .hljs-property {
+  color: #93c5fd;
+}
+
+.note-editor .ProseMirror pre code .hljs-variable,
+.note-editor .ProseMirror pre code .hljs-params {
+  color: #cbd5e1;
+}
+
+.note-editor .ProseMirror pre code .hljs-operator,
+.note-editor .ProseMirror pre code .hljs-punctuation {
+  color: #94a3b8;
+}
+
+.note-editor .ProseMirror pre code .hljs-tag,
+.note-editor .ProseMirror pre code .hljs-name {
+  color: #f87171;
 }
 
 .note-editor .ProseMirror blockquote {
@@ -129,4 +188,204 @@
   color: #475569;
   pointer-events: none;
   height: 0;
+}
+
+.note-editor .ProseMirror u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.note-editor .ProseMirror .tableWrapper {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  margin-bottom: 0.75rem;
+  scrollbar-width: none;
+}
+
+/* Native scrollbar stays hidden; TableScrollbar pins a reachable one to the viewport. */
+.note-editor .ProseMirror .tableWrapper::-webkit-scrollbar {
+  display: none;
+}
+
+/* 24px hit area around an 8px track keeps the slim bar easy to drag. */
+.note-table-scrollbar {
+  position: fixed;
+  bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 30;
+  height: 24px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.note-table-scrollbar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 8px;
+  border-radius: 999px;
+  background: #1e293b;
+  box-shadow: 0 0 0 1px #334155;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.note-table-scrollbar-thumb {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  will-change: transform;
+}
+
+.note-table-scrollbar-thumb::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 8px;
+  border-radius: 999px;
+  background: #475569;
+  transform: translateY(-50%);
+  transition: background-color 120ms ease;
+}
+
+.note-table-scrollbar-thumb:hover::before {
+  background: #64748b;
+}
+
+.note-table-scrollbar-thumb:active {
+  cursor: grabbing;
+}
+
+.note-table-scrollbar-thumb:active::before {
+  background: #64748b;
+}
+
+/* min-content still widens multi-column tables; the clamp keeps prose wrapping */
+.note-editor .ProseMirror table {
+  border-collapse: collapse;
+  table-layout: auto;
+  width: max-content;
+  min-width: 100%;
+  max-width: 100%;
+}
+
+.note-editor .ProseMirror th,
+.note-editor .ProseMirror td {
+  border: 1px solid #334155;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 5rem;
+}
+
+.note-editor .ProseMirror th {
+  background: #243044;
+  color: #f1f5f9;
+  font-weight: 600;
+}
+
+.note-editor .ProseMirror td p,
+.note-editor .ProseMirror th p {
+  margin-bottom: 0;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] ul[data-type="taskList"] {
+  padding-left: 1.25rem;
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"],
+.note-editor .ProseMirror ul[data-type="taskList"] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] > label,
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label {
+  display: flex;
+  align-items: flex-start;
+  flex-shrink: 0;
+  min-height: 1.5rem;
+  cursor: pointer;
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] input[type="checkbox"],
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label > input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0.25rem 0 0;
+  flex-shrink: 0;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  background-color: transparent;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 0.75rem;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] input[type="checkbox"]:hover,
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label > input[type="checkbox"]:hover {
+  border-color: #64748b;
+  background-color: rgba(148, 163, 184, 0.15);
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] input[type="checkbox"]:focus-visible,
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label > input[type="checkbox"]:focus-visible {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4);
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] input[type="checkbox"]:checked,
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label > input[type="checkbox"]:checked {
+  background-color: #3b82f6;
+  border-color: #3b82f6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] > div,
+.note-editor .ProseMirror ul[data-type="taskList"] > li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-editor .ProseMirror li[data-type="taskItem"] > div p {
+  margin-bottom: 0;
+}
+
+.note-editor .ProseMirror li[data-checked="true"] > div {
+  color: #64748b;
+  text-decoration: line-through;
+}
+
+.note-editor .ProseMirror .find-and-replace-result {
+  background: rgba(250, 204, 21, 0.25);
+  border-radius: 2px;
+}
+
+.note-editor .ProseMirror .find-and-replace-result-current {
+  background: rgba(250, 204, 21, 0.6);
+  color: #0f172a;
 }
