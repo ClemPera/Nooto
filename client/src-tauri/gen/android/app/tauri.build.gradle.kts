@@ -3,5 +3,6 @@ val implementation = configurations.getByName("implementation")
 dependencies {
   implementation("androidx.lifecycle:lifecycle-process:2.10.0")
   implementation(project(":tauri-android"))
+  implementation(project(":tauri-plugin-biometric"))
   implementation(project(":tauri-plugin-opener"))
 }

@@ -29,6 +29,7 @@ pub fn run() {
         .unwrap_or(LevelFilter::Info);
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_biometric::init())
         .plugin(tauri_plugin_log::Builder::new().level(log_level).build())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
