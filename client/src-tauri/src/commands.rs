@@ -261,8 +261,24 @@ pub async fn get_note(
 
     let note = db::operations::get_note(&conn, uuid.to_string(), workspace.master_encryption_key)?;
 
+    // Check if any parent is a folder and locked
+    let mut has_a_locked_parent_folder = false;
+    let mut parent = note.clone();
+    loop {
+        if let Some(parent_id) = parent.parent_id {
+            parent = db::operations::get_note(&conn, parent_id, workspace.master_encryption_key)?
+        } else {
+            break;
+        }
+
+        if parent.is_folder && parent.locked {
+            has_a_locked_parent_folder = true;
+            break;
+        }
+    }
+
     //TODO: Ask for password if biometric is not available?
-    if note.locked && state.is_biometric_available {
+    if (note.locked || has_a_locked_parent_folder) && state.is_biometric_available {
         let options = AuthOptions {
             allow_device_credential: true,
             cancel_title: Some("You will be unable to open the note if canceled".to_string()),
