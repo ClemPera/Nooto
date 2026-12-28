@@ -256,7 +256,7 @@ pub async fn get_note(
         .workspace
         .clone()
         .ok_or_else(|| CommandError::unauthorized("No workspace is loaded"))?;
-    
+
     let note = db::operations::get_note(&conn, uuid.to_string(), workspace.master_encryption_key)?;
 
     //TODO: Ask for password if biometric is not available?
@@ -305,6 +305,57 @@ pub async fn edit_note(
     Ok(())
 }
 
+/// Set the new flag for the note biometric lock
+#[tauri::command(rename_all = "snake_case")]
+pub async fn note_biometric_lock(
+    state: State<'_, Mutex<AppState>>,
+    handle: AppHandle,
+    id: String,
+    new_locked: bool,
+) -> Result<(), CommandError> {
+    let uuid = Uuid::parse_str(&id)
+        .map_err(|_| CommandError::invalid_input(format!("'{}' is not a valid note ID", id)))?;
+
+    let state = state.lock().await;
+    let conn = state.database.lock().await;
+
+    let workspace = state
+        .workspace
+        .clone()
+        .ok_or_else(|| CommandError::unauthorized("No workspace is loaded"))?;
+
+    //TODO: Ask for password if biometric is not available?
+    if !state.is_biometric_available {
+        CommandError::unauthorized("Biometric not available");
+    }
+
+    let options = AuthOptions {
+        allow_device_credential: true,
+        cancel_title: Some("Note will not be locked/unlocked if canceled".to_string()),
+
+        fallback_title: Some("Authentication failed".to_string()),
+
+        title: Some("Lock/unlock note".to_string()),
+        subtitle: Some("Authenticate to lock/unlock the note".to_string()),
+        confirmation_required: Some(false),
+
+        data_to_encrypt: None,
+        data_to_decrypt: None,
+    };
+
+    handle
+        .biometric()
+        .authenticate("Lock/unlock the note".to_string(), options)
+        .map_err(|e| CommandError::unauthorized(e.to_string()))?;
+
+    let mut note =
+        db::operations::get_note(&conn, uuid.to_string(), workspace.master_encryption_key)?;
+    note.locked = new_locked;
+
+    db::operations::update_note(&conn, note, workspace.master_encryption_key)?;
+
+    Ok(())
+}
 /// Returns decrypted metadata for all notes in the workspace (no content).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn get_all_notes_metadata(

@@ -14,6 +14,7 @@ export type Note = {
   pinned: boolean;
   updated_at: Date;
   deleted: boolean;
+  locked: boolean;
 };
 
 /** Full decrypted note including content, returned by `get_note`. */
