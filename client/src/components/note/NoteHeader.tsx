@@ -6,11 +6,12 @@ type Props = {
   onOpenSidebar: () => void;
   onEditTitle: (title: string) => void;
   onTogglePin: () => void;
+  onToggleLock: () => void;
   onDelete: () => void;
   onRestore: () => void;
 };
 
-export default function NoteHeader({ note, onOpenSidebar, onEditTitle, onTogglePin, onDelete, onRestore }: Props) {
+export default function NoteHeader({ note, onOpenSidebar, onEditTitle, onTogglePin, onToggleLock, onDelete, onRestore }: Props) {
   return (
     <div className="border-b border-slate-700 p-3 md:px-6 md:py-4">
       <div className="flex items-center gap-3 overflow-hidden">
@@ -44,6 +45,21 @@ export default function NoteHeader({ note, onOpenSidebar, onEditTitle, onToggleP
             >
               <Icon name="pin" className="w-3.5 h-3.5" />
               {note.pinned ? "Pinned" : "Pin"}
+            </button>
+          )}
+
+          {!note.deleted && !note.is_folder && (
+            <button
+              onClick={onToggleLock}
+              className={`text-xs font-medium px-2.5 py-1.5 rounded-md transition-colors flex items-center gap-1.5 border ${
+                note.locked
+                  ? "text-blue-400 bg-blue-400/10 border-blue-400/20 hover:bg-blue-400/20"
+                  : "text-slate-400 bg-slate-700/50 border-slate-600 hover:bg-slate-700"
+              }`}
+              title={note.locked ? "Unlock" : "Lock"}
+            >
+              <Icon name="lock" className="w-3.5 h-3.5" />
+              {note.locked ? "Locked" : "Lock"}
             </button>
           )}
 

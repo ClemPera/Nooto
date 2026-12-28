@@ -28,4 +28,5 @@ export type NoteContent = {
   content: string;
   updated_at: Date;
   deleted: boolean;
+  locked: boolean;
 };

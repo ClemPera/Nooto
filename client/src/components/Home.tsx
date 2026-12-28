@@ -92,11 +92,18 @@ export default function Home() {
 
   /** Fetches all note metadata for the active workspace and updates the store. */
   function get_notes_metadata() {
-    if (!workspace) return;
+    if (!workspace) return Promise.resolve([] as Note[]);
     trace("getting notes metadata from: " + workspace.id + " - " + workspace.workspace_name);
-    invoke("get_all_notes_metadata", { id_workspace: workspace.id })
-      .then((fetched) => setNotes(fetched as Note[]))
-      .catch(handleCommandError);
+    return invoke("get_all_notes_metadata", { id_workspace: workspace.id })
+      .then((fetched) => {
+        const list = fetched as Note[];
+        setNotes(list);
+        return list;
+      })
+      .catch((error) => {
+        handleCommandError(error);
+        return [] as Note[];
+      });
   }
 
   /** Opens the last note the user had open when a workspace loads. */
@@ -167,6 +174,32 @@ export default function Home() {
     setCurrentNote(note);
     await invoke("edit_note", { note }).catch(handleCommandError);
     get_notes_metadata();
+  }
+
+  /** Toggles the biometric lock of the currently open note. */
+  async function toggle_lock_current() {
+    const active = currentNoteRef.current;
+    if (!active || active.is_folder) return;
+    const locked = !active.locked;
+    try {
+      await invoke("note_biometric_lock", { id: active.id, new_locked: locked });
+    } catch (error) {
+      handleCommandError(error);
+      return;
+    }
+    const metadata = await get_notes_metadata();
+    const meta = metadata.find((n) => n.id === active.id);
+    const current = currentNoteRef.current;
+    if (current && current.id === active.id) {
+      const note: NoteContent = {
+        ...current,
+        locked,
+        ...(meta ? { updated_at: meta.updated_at } : {}),
+      };
+      localEditRef.current += 1;
+      currentNoteRef.current = note;
+      setCurrentNote(note);
+    }
   }
 
   /** Saves updated note content; skips the call if content hasn't changed. */
@@ -253,6 +286,7 @@ export default function Home() {
               onOpenSidebar={() => setSidebarOpen(true)}
               onEditTitle={edit_note_title}
               onTogglePin={toggle_pin_current}
+              onToggleLock={toggle_lock_current}
               onDelete={() => setShowDeleteNoteConfirm(true, currentNote.id)}
               onRestore={() => restore_note(currentNote.id)}
             />

@@ -152,6 +152,7 @@ pub struct NoteResponse {
     pub content: String,
     pub updated_at: i64,
     pub deleted: bool,
+    pub locked: bool,
 }
 
 impl From<NoteData> for NoteResponse {
@@ -166,6 +167,7 @@ impl From<NoteData> for NoteResponse {
             content: note.content,
             updated_at: note.updated_at * 1000, // Unix seconds → ms for JS/TS
             deleted: note.deleted,
+            locked: note.locked,
         }
     }
 }
@@ -326,7 +328,7 @@ pub async fn note_biometric_lock(
 
     //TODO: Ask for password if biometric is not available?
     if !state.is_biometric_available {
-        CommandError::unauthorized("Biometric not available");
+        return Err(CommandError::unauthorized("Biometric not available"));
     }
 
     let options = AuthOptions {

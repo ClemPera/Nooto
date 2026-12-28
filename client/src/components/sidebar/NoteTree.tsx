@@ -134,6 +134,9 @@ export function NoteTreeItem({
             {note.pinned && !isSearchResult && (
               <Icon name="pin" className="w-3 h-3 shrink-0 text-amber-400" />
             )}
+            {note.locked && !note.is_folder && (
+              <Icon name="lock" className="w-3 h-3 shrink-0 text-blue-400" />
+            )}
             <span
               className={`text-sm font-medium truncate transition-colors ${
                 isActive ? "text-white" : "text-slate-300 group-hover:text-white"

@@ -12,6 +12,7 @@ const mockNote: NoteContent = {
   content: "hello",
   updated_at: new Date(),
   deleted: false,
+  locked: false,
 };
 
 beforeEach(() => {
