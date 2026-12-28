@@ -1,6 +1,8 @@
 use std::env;
 use std::fs;
 
+use tauri_plugin_biometric::BiometricExt;
+use tauri_plugin_log::log::info;
 use tokio::sync::Mutex;
 
 use rusqlite::Connection;
@@ -17,6 +19,7 @@ mod sync;
 pub struct AppState {
     database: Mutex<Connection>,
     workspace: Option<db::schema::Workspace>,
+    is_biometric_available: bool
 }
 
 /// Bootstraps the Tauri app: initialises the database, spawns the sync service,
@@ -54,9 +57,15 @@ pub fn run() {
             let database = db::init(db_path)
                 .map_err(|e| anyhow::anyhow!("Failed to initialise database: {e:#}"))?;
 
+            let bio_status = app.app_handle().biometric().status()?;
+            if let Some(bio_error) = bio_status.error {
+                info!("Biometric Authentication is not available due to: {}", bio_error)
+            }
+
             let app_state = Mutex::new(AppState {
                 database,
                 workspace: None,
+                is_biometric_available: bio_status.is_available
             });
 
             app.manage(app_state);

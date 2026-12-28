@@ -2,6 +2,7 @@ use anyhow::Context;
 use chrono::Local;
 use shared::{ProtocolMismatch, SelectNoteParams, SentNotes};
 use tauri::{AppHandle, Emitter, State};
+use tauri_plugin_biometric::{AuthOptions, BiometricExt};
 use tokio::sync::Mutex;
 
 use serde::Serialize;
@@ -21,7 +22,7 @@ pub enum ErrorKind {
     Internal,
     /// The requested resource does not exist.
     NotFound,
-    /// No workspace is loaded or the user is not logged in.
+    /// No workspace is loaded, the user is not logged in or biometric authentification failed.
     Unauthorized,
     /// Could not reach the server.
     Network,
@@ -112,6 +113,7 @@ pub struct NoteMetadata {
     pub pinned: bool,
     pub updated_at: i64,
     pub deleted: bool,
+    pub locked: bool,
 }
 
 impl NoteMetadata {
@@ -132,6 +134,7 @@ impl NoteMetadata {
             pinned: metadata.pinned,
             updated_at: note.updated_at * 1000,
             deleted: note.deleted,
+            locked: metadata.locked,
         })
     }
 }
@@ -240,6 +243,7 @@ pub async fn create_folder(
 #[tauri::command(rename_all = "snake_case")]
 pub async fn get_note(
     state: State<'_, Mutex<AppState>>,
+    handle: AppHandle,
     id: String,
 ) -> Result<NoteResponse, CommandError> {
     let uuid = Uuid::parse_str(&id)
@@ -252,8 +256,30 @@ pub async fn get_note(
         .workspace
         .clone()
         .ok_or_else(|| CommandError::unauthorized("No workspace is loaded"))?;
-
+    
     let note = db::operations::get_note(&conn, uuid.to_string(), workspace.master_encryption_key)?;
+
+    //TODO: Ask for password if biometric is not available?
+    if note.locked && state.is_biometric_available {
+        let options = AuthOptions {
+            allow_device_credential: true,
+            cancel_title: Some("You will be unable to open the note if canceled".to_string()),
+
+            fallback_title: Some("Authentication failed".to_string()),
+
+            title: Some("Open note".to_string()),
+            subtitle: Some("Authenticate to access the note".to_string()),
+            confirmation_required: Some(false),
+
+            data_to_encrypt: None,
+            data_to_decrypt: None,
+        };
+
+        handle
+            .biometric()
+            .authenticate("Open locked note".to_string(), options)
+            .map_err(|e| CommandError::unauthorized(e.to_string()))?;
+    }
 
     Workspace::update_latest_note(&conn, workspace.id, Some(&note.id))?;
 

@@ -29,6 +29,7 @@ pub fn create_note(
         is_folder,
         folder_open: true,
         pinned: false,
+        locked: false,
     })
     .context("Failed to serialize note metadata")?;
 
@@ -78,6 +79,7 @@ pub fn get_note(conn: &Connection, uuid: String, mek: Key<Aes256Gcm>) -> Result<
         content: String::from_utf8(content_plaintext).context("Note content is not valid UTF-8")?,
         updated_at: note.updated_at,
         deleted: note.deleted,
+        locked: metadata.locked
     };
 
     Ok(decrypted_note)
@@ -99,6 +101,7 @@ pub fn update_note(conn: &Connection, note_data: NoteData, mek: Key<Aes256Gcm>) 
         is_folder: note_data.is_folder,
         folder_open: note_data.folder_open,
         pinned: note_data.pinned,
+        locked: note_data.locked,
     })
     .context("Failed to serialize note metadata")?;
 
