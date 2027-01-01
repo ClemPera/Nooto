@@ -1,8 +1,6 @@
 use std::env;
 use std::fs;
 
-use tauri_plugin_biometric::BiometricExt;
-use tauri_plugin_log::log::info;
 use tokio::sync::Mutex;
 
 use rusqlite::Connection;
@@ -12,6 +10,7 @@ use tauri_plugin_log::log::LevelFilter;
 mod commands;
 mod crypt;
 mod db;
+mod lock;
 mod sync;
 
 /// Global application state shared across Tauri commands via a `Mutex`.
@@ -19,7 +18,6 @@ mod sync;
 pub struct AppState {
     database: Mutex<Connection>,
     workspace: Option<db::schema::Workspace>,
-    is_biometric_available: bool,
 }
 
 /// Bootstraps the Tauri app: initialises the database, spawns the sync service,
@@ -57,18 +55,9 @@ pub fn run() {
             let database = db::init(db_path)
                 .map_err(|e| anyhow::anyhow!("Failed to initialise database: {e:#}"))?;
 
-            let bio_status = app.app_handle().biometric().status()?;
-            if let Some(bio_error) = bio_status.error {
-                info!(
-                    "Biometric Authentication is not available due to: {}",
-                    bio_error
-                )
-            }
-
             let app_state = Mutex::new(AppState {
                 database,
                 workspace: None,
-                is_biometric_available: bio_status.is_available,
             });
 
             app.manage(app_state);
@@ -98,7 +87,12 @@ pub fn run() {
             commands::create_folder,
             commands::get_latest_note_id,
             commands::handle_conflict,
-            commands::note_biometric_lock,
+            commands::set_item_lock,
+            commands::get_lock_settings,
+            commands::set_lock_credential,
+            commands::set_recovery_credential,
+            commands::remove_lock_credential,
+            commands::remove_recovery_credential,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

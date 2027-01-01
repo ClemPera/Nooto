@@ -2,7 +2,6 @@ use anyhow::Context;
 use chrono::Local;
 use shared::{ProtocolMismatch, SelectNoteParams, SentNotes};
 use tauri::{AppHandle, Emitter, State};
-use tauri_plugin_biometric::{AuthOptions, BiometricExt};
 use tokio::sync::Mutex;
 
 use serde::Serialize;
@@ -12,6 +11,9 @@ use uuid::Uuid;
 use crate::crypt::NoteData;
 use crate::db;
 use crate::db::schema::{Note, Workspace};
+use crate::lock::{
+    self, CredentialType, LockChallenge, LockSettings, RecoveryScope, TauriBiometricProvider,
+};
 use crate::{AppState, crypt, sync};
 
 /// Categorises errors so the frontend can react appropriately.
@@ -22,7 +24,7 @@ pub enum ErrorKind {
     Internal,
     /// The requested resource does not exist.
     NotFound,
-    /// No workspace is loaded, the user is not logged in or biometric authentification failed.
+    /// No workspace is loaded, the user is not logged in or authentication failed.
     Unauthorized,
     /// Could not reach the server.
     Network,
@@ -30,6 +32,8 @@ pub enum ErrorKind {
     InvalidInput,
     /// The client and server protocol versions are incompatible.
     UpgradeRequired,
+    /// A lock prompt must be completed by the frontend (fallback, recovery or setup).
+    LockRequired,
 }
 
 /// Serialisable error returned to the frontend by every command.
@@ -37,6 +41,8 @@ pub enum ErrorKind {
 pub struct CommandError {
     pub kind: ErrorKind,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lock: Option<LockChallenge>,
 }
 
 impl CommandError {
@@ -46,6 +52,7 @@ impl CommandError {
         CommandError {
             kind: ErrorKind::Unauthorized,
             message: msg.into(),
+            lock: None,
         }
     }
 
@@ -55,6 +62,7 @@ impl CommandError {
         CommandError {
             kind: ErrorKind::NotFound,
             message: msg.into(),
+            lock: None,
         }
     }
 
@@ -64,6 +72,17 @@ impl CommandError {
         CommandError {
             kind: ErrorKind::InvalidInput,
             message: msg.into(),
+            lock: None,
+        }
+    }
+
+    /// The frontend must complete a lock challenge before the command can continue.
+    pub fn lock_required(msg: impl Into<String> + Clone, challenge: LockChallenge) -> Self {
+        error!("LockRequired: {}", msg.clone().into());
+        CommandError {
+            kind: ErrorKind::LockRequired,
+            message: msg.into(),
+            lock: Some(challenge),
         }
     }
 }
@@ -82,6 +101,7 @@ impl From<anyhow::Error> for CommandError {
         CommandError {
             kind,
             message: format!("{:#}", err),
+            lock: None,
         }
     }
 }
@@ -241,35 +261,124 @@ pub async fn create_folder(
     Ok(folder_uuid)
 }
 
-/// Prompts for biometric authentication, returning `Unauthorized` when unavailable or rejected.
-fn authenticate_biometric(
-    handle: &AppHandle,
-    state: &AppState,
-    title: &str,
-    cancel_title: &str,
+/// Returns which lock authentication methods are configured (no secrets).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn get_lock_settings(
+    state: State<'_, Mutex<AppState>>,
+    handle: AppHandle,
+) -> Result<LockSettings, CommandError> {
+    let state = state.lock().await;
+    let conn = state.database.lock().await;
+    let provider = TauriBiometricProvider { handle };
+
+    lock::lock_settings(&conn, &provider)
+}
+
+/// Sets the fallback credential plus its required recovery credential.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn set_lock_credential(
+    state: State<'_, Mutex<AppState>>,
+    handle: AppHandle,
+    credential_type: String,
+    credential: String,
+    recovery_type: String,
+    recovery: String,
+    current_credential: Option<String>,
 ) -> Result<(), CommandError> {
-    if !state.is_biometric_available {
-        return Err(CommandError::unauthorized(
-            "Biometric authentication is not available on this device",
-        ));
-    }
+    let credential_type = CredentialType::parse(&credential_type)?;
+    let recovery_type = CredentialType::parse(&recovery_type)?;
 
-    let reason = format!("Authenticate to {}", title.to_lowercase());
-    let options = AuthOptions {
-        allow_device_credential: true,
-        cancel_title: Some(cancel_title.to_string()),
-        fallback_title: Some("Authentication failed".to_string()),
-        title: Some(title.to_string()),
-        subtitle: None,
-        confirmation_required: Some(false),
-        data_to_encrypt: None,
-        data_to_decrypt: None,
-    };
+    let state = state.lock().await;
+    let conn = state.database.lock().await;
+    let provider = TauriBiometricProvider { handle };
 
-    handle
-        .biometric()
-        .authenticate(reason, options)
-        .map_err(|e| CommandError::unauthorized(e.to_string()))?;
+    lock::authorize_credential_change(
+        &conn,
+        &provider,
+        "Change lock settings",
+        current_credential.as_deref(),
+    )?;
+    lock::configure_fallback_with_recovery(
+        &conn,
+        credential_type,
+        &credential,
+        recovery_type,
+        &recovery,
+    )
+}
+
+/// Sets or rotates a recovery credential for the given scope.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn set_recovery_credential(
+    state: State<'_, Mutex<AppState>>,
+    handle: AppHandle,
+    scope: String,
+    credential_type: String,
+    credential: String,
+    current_credential: Option<String>,
+) -> Result<(), CommandError> {
+    let scope = RecoveryScope::parse(&scope)?;
+    let credential_type = CredentialType::parse(&credential_type)?;
+
+    let state = state.lock().await;
+    let conn = state.database.lock().await;
+    let provider = TauriBiometricProvider { handle };
+
+    lock::authorize_credential_change(
+        &conn,
+        &provider,
+        "Change lock settings",
+        current_credential.as_deref(),
+    )?;
+    lock::configure_recovery(&conn, scope, credential_type, &credential)
+}
+
+/// Deletes the fallback credential of the given type.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn remove_lock_credential(
+    state: State<'_, Mutex<AppState>>,
+    handle: AppHandle,
+    credential_type: String,
+    current_credential: Option<String>,
+) -> Result<(), CommandError> {
+    let credential_type = CredentialType::parse(&credential_type)?;
+
+    let state = state.lock().await;
+    let conn = state.database.lock().await;
+    let provider = TauriBiometricProvider { handle };
+
+    lock::authorize_credential_change(
+        &conn,
+        &provider,
+        "Remove lock credential",
+        current_credential.as_deref(),
+    )?;
+    lock::delete_fallback(&conn, credential_type)?;
+
+    Ok(())
+}
+
+/// Deletes both recovery credentials of the given scope.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn remove_recovery_credential(
+    state: State<'_, Mutex<AppState>>,
+    handle: AppHandle,
+    scope: String,
+    current_credential: Option<String>,
+) -> Result<(), CommandError> {
+    let scope = RecoveryScope::parse(&scope)?;
+
+    let state = state.lock().await;
+    let conn = state.database.lock().await;
+    let provider = TauriBiometricProvider { handle };
+
+    lock::authorize_credential_change(
+        &conn,
+        &provider,
+        "Remove recovery credential",
+        current_credential.as_deref(),
+    )?;
+    lock::delete_recovery(&conn, scope)?;
 
     Ok(())
 }
@@ -280,6 +389,8 @@ pub async fn get_note(
     state: State<'_, Mutex<AppState>>,
     handle: AppHandle,
     id: String,
+    credential: Option<String>,
+    credential_mode: Option<String>,
 ) -> Result<NoteResponse, CommandError> {
     let uuid = Uuid::parse_str(&id)
         .map_err(|_| CommandError::invalid_input(format!("'{}' is not a valid note ID", id)))?;
@@ -294,14 +405,15 @@ pub async fn get_note(
 
     let note = db::operations::get_note(&conn, uuid.to_string(), workspace.master_encryption_key)?;
 
-    if db::operations::is_effectively_locked(&conn, &note, workspace.master_encryption_key)? {
-        authenticate_biometric(
-            &handle,
-            &state,
-            "Open locked item",
-            "You will be unable to open the item if canceled",
-        )?;
-    }
+    let provider = TauriBiometricProvider { handle };
+    lock::authorize_note_access(
+        &conn,
+        &note,
+        workspace.master_encryption_key,
+        &provider,
+        credential.as_deref(),
+        credential_mode.as_deref(),
+    )?;
 
     Workspace::update_latest_note(&conn, workspace.id, Some(&note.id))?;
 
@@ -327,13 +439,15 @@ pub async fn edit_note(
     Ok(())
 }
 
-/// Set the new flag for the note biometric lock
+/// Sets the locked flag for a note or folder after unlock auth.
 #[tauri::command(rename_all = "snake_case")]
-pub async fn note_biometric_lock(
+pub async fn set_item_lock(
     state: State<'_, Mutex<AppState>>,
     handle: AppHandle,
     id: String,
     new_locked: bool,
+    credential: Option<String>,
+    credential_mode: Option<String>,
 ) -> Result<(), CommandError> {
     let uuid = Uuid::parse_str(&id)
         .map_err(|_| CommandError::invalid_input(format!("'{}' is not a valid note ID", id)))?;
@@ -356,9 +470,10 @@ pub async fn note_biometric_lock(
         ));
     }
 
-    authenticate_biometric(
-        &handle,
-        &state,
+    let provider = TauriBiometricProvider { handle };
+    lock::authorize_unlock(
+        &conn,
+        &provider,
         if new_locked {
             "Lock item"
         } else {
@@ -369,6 +484,8 @@ pub async fn note_biometric_lock(
         } else {
             "The item will not be unlocked if canceled"
         },
+        credential.as_deref(),
+        credential_mode.as_deref(),
     )?;
 
     note.locked = new_locked;
@@ -887,6 +1004,35 @@ mod tests {
         let e = CommandError::invalid_input("empty name");
         assert!(matches!(e.kind, ErrorKind::InvalidInput));
         assert_eq!(e.message, "empty name");
+    }
+
+    #[test]
+    fn command_error_lock_required_carries_challenge() {
+        let challenge = LockChallenge {
+            reason: "Open locked item".to_string(),
+            primary: "fallback".to_string(),
+            credential_type: "pin".to_string(),
+            biometric_available: false,
+            biometric_error: Some("no hardware".to_string()),
+            fallback_available: true,
+            fallback_credential_type: "pin".to_string(),
+            recovery_available: false,
+            recovery_credential_type: "none".to_string(),
+            setup_required: false,
+        };
+        let e = CommandError::lock_required("Authentication required", challenge);
+        assert!(matches!(e.kind, ErrorKind::LockRequired));
+        assert!(e.lock.is_some());
+        let json = serde_json::to_string(&e).unwrap();
+        assert!(json.contains("\"kind\":\"lock_required\""));
+        assert!(json.contains("\"primary\":\"fallback\""));
+    }
+
+    #[test]
+    fn command_error_without_lock_omits_lock_field() {
+        let e = CommandError::unauthorized("nope");
+        let json = serde_json::to_string(&e).unwrap();
+        assert!(!json.contains("\"lock\""));
     }
 
     // --- From<anyhow::Error> ---
