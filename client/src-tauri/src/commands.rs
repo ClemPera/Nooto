@@ -294,23 +294,7 @@ pub async fn get_note(
 
     let note = db::operations::get_note(&conn, uuid.to_string(), workspace.master_encryption_key)?;
 
-    // Check if any parent is a folder and locked
-    let mut has_a_locked_parent_folder = false;
-    let mut parent = note.clone();
-    loop {
-        if let Some(parent_id) = parent.parent_id {
-            parent = db::operations::get_note(&conn, parent_id, workspace.master_encryption_key)?
-        } else {
-            break;
-        }
-
-        if parent.is_folder && parent.locked {
-            has_a_locked_parent_folder = true;
-            break;
-        }
-    }
-
-    if note.locked || has_a_locked_parent_folder {
+    if db::operations::is_effectively_locked(&conn, &note, workspace.master_encryption_key)? {
         authenticate_biometric(
             &handle,
             &state,
@@ -362,6 +346,16 @@ pub async fn note_biometric_lock(
         .clone()
         .ok_or_else(|| CommandError::unauthorized("No workspace is loaded"))?;
 
+    let mut note =
+        db::operations::get_note(&conn, uuid.to_string(), workspace.master_encryption_key)?;
+
+    if db::operations::is_locked_by_ancestor_folder(&conn, &note, workspace.master_encryption_key)?
+    {
+        return Err(CommandError::invalid_input(
+            "This item is locked by a parent folder",
+        ));
+    }
+
     authenticate_biometric(
         &handle,
         &state,
@@ -377,8 +371,6 @@ pub async fn note_biometric_lock(
         },
     )?;
 
-    let mut note =
-        db::operations::get_note(&conn, uuid.to_string(), workspace.master_encryption_key)?;
     note.locked = new_locked;
 
     db::operations::update_note(&conn, note, workspace.master_encryption_key)?;
