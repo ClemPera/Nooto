@@ -18,6 +18,7 @@ function makeNote(overrides: Partial<Note> = {}): Note {
     pinned: false,
     updated_at: new Date(),
     deleted: false,
+    locked: false,
     ...overrides,
   };
 }

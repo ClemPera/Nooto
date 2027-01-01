@@ -11,6 +11,7 @@ import {
 } from "@dnd-kit/core";
 import { Note } from "../../types";
 import { buildTree, DragGhostItem, NoteTreeItem, RootDropZone, TreeCallbacks } from "./NoteTree";
+import { getEffectivelyLockedIds } from "../../lib/noteLock";
 import AccountMenu from "../account/AccountMenu";
 import Icon from "../icons/Icon";
 
@@ -81,6 +82,7 @@ export default function Sidebar({
       (!isSearching || note.title.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
+  const lockedIds = getEffectivelyLockedIds(notes);
   const dragActiveNote = dragActiveId ? notes.find((n) => n.id === dragActiveId) ?? null : null;
 
   return (
@@ -179,6 +181,7 @@ export default function Sidebar({
                     currentNoteId={currentNoteId}
                     showDeleted={showDeleted}
                     filteredNotes={filteredNotes}
+                    lockedIds={lockedIds}
                     callbacks={callbacks}
                   />
                 ))
@@ -190,6 +193,7 @@ export default function Sidebar({
                     currentNoteId={currentNoteId}
                     showDeleted={showDeleted}
                     filteredNotes={filteredNotes}
+                    lockedIds={lockedIds}
                     callbacks={callbacks}
                   />
                 ))}

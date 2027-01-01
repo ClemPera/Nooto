@@ -1,4 +1,5 @@
 import { handleCommandError } from "../lib/errors";
+import { isLockedByAncestorFolder } from "../lib/noteLock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGeneral } from "../store/general";
 import { useModals } from "../store/modals";
@@ -167,10 +168,10 @@ export default function Home() {
     get_notes_metadata();
   }
 
-  /** Toggles the biometric lock of the currently open note. */
+  /** Toggles the biometric lock of the currently open note or folder. */
   async function toggle_lock_current() {
     const active = currentNoteRef.current;
-    if (!active || active.is_folder) return;
+    if (!active) return;
     const locked = !active.locked;
     try {
       await invoke("note_biometric_lock", { id: active.id, new_locked: locked });
@@ -272,6 +273,7 @@ export default function Home() {
           <>
             <NoteHeader
               note={currentNote}
+              inheritedLocked={isLockedByAncestorFolder(currentNote, notes)}
               onOpenSidebar={() => setSidebarOpen(true)}
               onEditTitle={edit_note_title}
               onTogglePin={toggle_pin_current}

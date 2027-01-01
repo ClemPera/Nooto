@@ -3,6 +3,7 @@ import Icon from "../icons/Icon";
 
 type Props = {
   note: NoteContent;
+  inheritedLocked: boolean;
   onOpenSidebar: () => void;
   onEditTitle: (title: string) => void;
   onTogglePin: () => void;
@@ -11,7 +12,7 @@ type Props = {
   onRestore: () => void;
 };
 
-export default function NoteHeader({ note, onOpenSidebar, onEditTitle, onTogglePin, onToggleLock, onDelete, onRestore }: Props) {
+export default function NoteHeader({ note, inheritedLocked, onOpenSidebar, onEditTitle, onTogglePin, onToggleLock, onDelete, onRestore }: Props) {
   return (
     <div className="border-b border-slate-700 p-3 md:px-6 md:py-4">
       <div className="flex items-center gap-3 overflow-hidden">
@@ -48,18 +49,19 @@ export default function NoteHeader({ note, onOpenSidebar, onEditTitle, onToggleP
             </button>
           )}
 
-          {!note.deleted && !note.is_folder && (
+          {!note.deleted && (
             <button
               onClick={onToggleLock}
-              className={`text-xs font-medium px-2.5 py-1.5 rounded-md transition-colors flex items-center gap-1.5 border ${
-                note.locked
-                  ? "text-blue-400 bg-blue-400/10 border-blue-400/20 hover:bg-blue-400/20"
+              disabled={inheritedLocked}
+              className={`text-xs font-medium px-2.5 py-1.5 rounded-md transition-colors flex items-center gap-1.5 border disabled:cursor-not-allowed ${
+                note.locked || inheritedLocked
+                  ? "text-blue-400 bg-blue-400/10 border-blue-400/20 enabled:hover:bg-blue-400/20"
                   : "text-slate-400 bg-slate-700/50 border-slate-600 hover:bg-slate-700"
               }`}
-              title={note.locked ? "Unlock" : "Lock"}
+              title={inheritedLocked ? "Locked by folder" : note.locked ? "Unlock" : "Lock"}
             >
               <Icon name="lock" className="w-3.5 h-3.5" />
-              {note.locked ? "Locked" : "Lock"}
+              {note.locked || inheritedLocked ? "Locked" : "Lock"}
             </button>
           )}
 
