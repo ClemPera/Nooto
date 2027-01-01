@@ -133,6 +133,40 @@ describe("Home note opening", () => {
     expect(screen.queryByDisplayValue("Latest Note")).not.toBeInTheDocument();
   });
 
+  it("closes the sidebar when creating a note or a folder", async () => {
+    const user = userEvent.setup();
+    const createdNote = makeNote({ id: "new-note", title: "New Note" });
+    let notes: Note[] = [];
+    respond({
+      get_all_notes_metadata: () => notes,
+      get_latest_note_id: () => null,
+      create_note: () => {
+        notes = [createdNote];
+        return createdNote.id;
+      },
+      create_folder: () => "folder-1",
+      get_note: () => makeNoteContent(createdNote),
+      get_version: () => "0.4.0",
+    });
+
+    render(<Home />);
+    await flushAsync();
+    const sidebar = screen.getByRole("heading", { name: "Nooto" }).closest("div.w-80")!;
+    expect(sidebar).not.toHaveClass("translate-x-0");
+
+    await user.click(screen.getByTitle("Menu"));
+    expect(sidebar).toHaveClass("translate-x-0");
+    await user.click(screen.getByTitle("New Folder"));
+    await flushAsync();
+    expect(sidebar).not.toHaveClass("translate-x-0");
+
+    await user.click(screen.getByTitle("Menu"));
+    expect(sidebar).toHaveClass("translate-x-0");
+    await user.click(screen.getByTitle("New Note"));
+    await flushAsync();
+    expect(sidebar).not.toHaveClass("translate-x-0");
+  });
+
   it("clears the current note when switching to another tab", async () => {
     const user = userEvent.setup();
     const note = makeNote();

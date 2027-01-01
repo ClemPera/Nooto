@@ -106,6 +106,7 @@ export default function Home() {
 
   /** Creates a new note under `parent_id` and immediately opens it. */
   async function create_note(parent_id: string | null = null) {
+    setSidebarOpen(false);
     try {
       const uuid = (await invoke("create_note", { title: "New Note", parent_id })) as string;
       await get_notes_metadata();
@@ -117,6 +118,7 @@ export default function Home() {
 
   /** Creates a new folder under `parent_id` and refreshes the note tree. */
   async function create_folder(parent_id: string | null = null) {
+    setSidebarOpen(false);
     await invoke("create_folder", { title: "New Folder", parent_id })
       .then(() => get_notes_metadata())
       .catch(handleCommandError);
