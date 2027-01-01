@@ -70,10 +70,8 @@ export default function Home() {
   }, [get_note, setNotes]);
 
   useEffect(() => {
-    if (workspace) {
-      get_notes_metadata();
-      get_latest_note();
-    }
+    if (!workspace) return;
+    void get_notes_metadata().then(() => get_latest_note());
   }, [workspace]);
 
   // Clear currentNote if it was removed or its deleted status no longer matches the current tab
@@ -83,15 +81,8 @@ export default function Home() {
     if (!inList || inList.deleted !== showDeleted) clearCurrentNote();
   }, [notes, currentNote, showDeleted, clearCurrentNote]);
 
-  // When switching tabs, clear current note if it doesn't belong to the new tab
-  useEffect(() => {
-    if (!currentNote) return;
-    const inList = notes.find((n) => n.id === currentNote.id);
-    if (inList && inList.deleted !== showDeleted) clearCurrentNote();
-  }, [showDeleted, currentNote, notes, clearCurrentNote]);
-
   /** Fetches all note metadata for the active workspace and updates the store. */
-  function get_notes_metadata() {
+  function get_notes_metadata(): Promise<Note[]> {
     if (!workspace) return Promise.resolve([] as Note[]);
     trace("getting notes metadata from: " + workspace.id + " - " + workspace.workspace_name);
     return invoke("get_all_notes_metadata", { id_workspace: workspace.id })
@@ -118,19 +109,19 @@ export default function Home() {
       .catch(handleCommandError);
   }
 
-  /** Creates a new note under `parent_id` and immediately opens it. */
-  async function create_note(parent_id: string | null = null) {
-    await invoke("create_note", { title: "New Note", parent_id })
-      .then((uuid) => get_note(uuid as string))
-      .catch(handleCommandError);
-    get_notes_metadata();
-  }
-
-  /** Creates a new folder under `parent_id` and refreshes the note tree. */
-  async function create_folder(parent_id: string | null = null) {
-    await invoke("create_folder", { title: "New Folder", parent_id })
-      .then(() => get_notes_metadata())
-      .catch(handleCommandError);
+  /** Creates a note or folder under `parent_id`, refreshes metadata, and immediately opens it. */
+  async function create_item(parent_id: string | null, is_folder: boolean) {
+    setSidebarOpen(false);
+    try {
+      const uuid = (await invoke(is_folder ? "create_folder" : "create_note", {
+        title: is_folder ? "New Folder" : "New Note",
+        parent_id,
+      })) as string;
+      await get_notes_metadata();
+      await get_note(uuid);
+    } catch (error) {
+      handleCommandError(error);
+    }
   }
 
   /** Toggles a folder's open/closed state in the sidebar. */
@@ -246,8 +237,7 @@ export default function Home() {
     onSelectNote: get_note,
     onToggleFolder: toggle_folder,
     onTogglePin: toggle_pin,
-    onCreateNote: create_note,
-    onCreateFolder: create_folder,
+    onCreate: create_item,
     onDelete: (id) => setShowDeleteNoteConfirm(true, id),
     onRestore: restore_note,
     onCloseSidebar: () => setSidebarOpen(false),
@@ -273,8 +263,7 @@ export default function Home() {
         onClose={() => setSidebarOpen(false)}
         onToggleDeleted={setShowDeleted}
         onMoveItem={move_item}
-        onCreateNote={create_note}
-        onCreateFolder={create_folder}
+        onCreate={create_item}
         callbacks={callbacks}
       />
 
@@ -296,8 +285,7 @@ export default function Home() {
                   folderId={currentNote.id}
                   notes={notes}
                   onSelect={get_note}
-                  onCreateNote={create_note}
-                  onCreateFolder={create_folder}
+                  onCreate={create_item}
                 />
               ) : (
                 <NoteEditor

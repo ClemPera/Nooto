@@ -22,42 +22,39 @@ function makeNote(overrides: Partial<Note> = {}): Note {
 describe("FolderView create buttons", () => {
   it("creates a note scoped to the open folder, including when empty", async () => {
     const user = userEvent.setup();
-    const onCreateNote = vi.fn();
-    const onCreateFolder = vi.fn();
+    const onCreate = vi.fn();
 
     render(
       <FolderView
         folderId="folder-1"
         notes={[]}
         onSelect={vi.fn()}
-        onCreateNote={onCreateNote}
-        onCreateFolder={onCreateFolder}
+        onCreate={onCreate}
       />
     );
 
     await user.click(screen.getByTitle("New Note"));
-    expect(onCreateNote).toHaveBeenCalledWith("folder-1");
+    expect(onCreate).toHaveBeenCalledWith("folder-1", false);
 
     await user.click(screen.getByTitle("New Folder"));
-    expect(onCreateFolder).toHaveBeenCalledWith("folder-1");
+    expect(onCreate).toHaveBeenCalledWith("folder-1", true);
   });
 
   it("still shows the create buttons when the folder has children", async () => {
     const user = userEvent.setup();
-    const onCreateNote = vi.fn();
+    const onCreate = vi.fn();
 
     render(
       <FolderView
         folderId="folder-1"
         notes={[makeNote()]}
         onSelect={vi.fn()}
-        onCreateNote={onCreateNote}
-        onCreateFolder={vi.fn()}
+        onCreate={onCreate}
       />
     );
 
     expect(screen.getByText("Note")).toBeInTheDocument();
     await user.click(screen.getByTitle("New Note"));
-    expect(onCreateNote).toHaveBeenCalledWith("folder-1");
+    expect(onCreate).toHaveBeenCalledWith("folder-1", false);
   });
 });

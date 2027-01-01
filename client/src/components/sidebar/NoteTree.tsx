@@ -7,8 +7,7 @@ export type TreeCallbacks = {
   onSelectNote: (id: string) => void;
   onToggleFolder: (note: Note) => void;
   onTogglePin: (note: Note) => void;
-  onCreateNote: (parentId: string | null) => void;
-  onCreateFolder: (parentId: string | null) => void;
+  onCreate: (parentId: string | null, isFolder: boolean) => void;
   onDelete: (id: string) => void;
   onRestore: (id: string) => void;
   onCloseSidebar: () => void;
@@ -163,14 +162,14 @@ export function NoteTreeItem({
             {note.is_folder && (
               <>
                 <button
-                  onClick={(e) => { e.stopPropagation(); callbacks.onCreateNote(note.id); }}
+                  onClick={(e) => { e.stopPropagation(); callbacks.onCreate(note.id, false); }}
                   className="p-1 rounded-md text-slate-500 hover:text-white hover:bg-slate-600 transition-all"
                   title="New note"
                 >
                   <Icon name="plus" className="w-3.5 h-3.5" />
                 </button>
                 <button
-                  onClick={(e) => { e.stopPropagation(); callbacks.onCreateFolder(note.id); }}
+                  onClick={(e) => { e.stopPropagation(); callbacks.onCreate(note.id, true); }}
                   className="p-1 rounded-md text-slate-500 hover:text-white hover:bg-slate-600 transition-all"
                   title="New folder"
                 >

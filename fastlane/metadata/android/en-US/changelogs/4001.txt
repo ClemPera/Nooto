@@ -1,0 +1,5 @@
+- Opening the app now reopens your latest note again.
+- Newly created notes and folders now open immediately.
+- The sidebar closes after creating a note or folder.
+
+See full changelog on Github
