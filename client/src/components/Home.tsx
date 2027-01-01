@@ -104,24 +104,19 @@ export default function Home() {
       .catch(handleCommandError);
   }
 
-  /** Creates a new note under `parent_id` and immediately opens it. */
-  async function create_note(parent_id: string | null = null) {
+  /** Creates a note or folder under `parent_id`, refreshes metadata, and immediately opens it. */
+  async function create_item(parent_id: string | null, is_folder: boolean) {
     setSidebarOpen(false);
     try {
-      const uuid = (await invoke("create_note", { title: "New Note", parent_id })) as string;
+      const uuid = (await invoke(is_folder ? "create_folder" : "create_note", {
+        title: is_folder ? "New Folder" : "New Note",
+        parent_id,
+      })) as string;
       await get_notes_metadata();
       await get_note(uuid);
     } catch (error) {
       handleCommandError(error);
     }
-  }
-
-  /** Creates a new folder under `parent_id` and refreshes the note tree. */
-  async function create_folder(parent_id: string | null = null) {
-    setSidebarOpen(false);
-    await invoke("create_folder", { title: "New Folder", parent_id })
-      .then(() => get_notes_metadata())
-      .catch(handleCommandError);
   }
 
   /** Toggles a folder's open/closed state in the sidebar. */
@@ -211,8 +206,7 @@ export default function Home() {
     onSelectNote: get_note,
     onToggleFolder: toggle_folder,
     onTogglePin: toggle_pin,
-    onCreateNote: create_note,
-    onCreateFolder: create_folder,
+    onCreate: create_item,
     onDelete: (id) => setShowDeleteNoteConfirm(true, id),
     onRestore: restore_note,
     onCloseSidebar: () => setSidebarOpen(false),
@@ -238,8 +232,7 @@ export default function Home() {
         onClose={() => setSidebarOpen(false)}
         onToggleDeleted={setShowDeleted}
         onMoveItem={move_item}
-        onCreateNote={create_note}
-        onCreateFolder={create_folder}
+        onCreate={create_item}
         callbacks={callbacks}
       />
 
@@ -260,8 +253,7 @@ export default function Home() {
                   folderId={currentNote.id}
                   notes={notes}
                   onSelect={get_note}
-                  onCreateNote={create_note}
-                  onCreateFolder={create_folder}
+                  onCreate={create_item}
                 />
               ) : (
                 <NoteEditor

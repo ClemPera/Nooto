@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import Home from "../Home";
@@ -133,19 +133,26 @@ describe("Home note opening", () => {
     expect(screen.queryByDisplayValue("Latest Note")).not.toBeInTheDocument();
   });
 
-  it("closes the sidebar when creating a note or a folder", async () => {
+  it("opens created notes and folders and closes the sidebar", async () => {
     const user = userEvent.setup();
     const createdNote = makeNote({ id: "new-note", title: "New Note" });
+    const createdFolder = makeNote({ id: "new-folder", title: "New Folder", is_folder: true });
     let notes: Note[] = [];
     respond({
       get_all_notes_metadata: () => notes,
       get_latest_note_id: () => null,
       create_note: () => {
-        notes = [createdNote];
+        notes = [createdFolder, createdNote];
         return createdNote.id;
       },
-      create_folder: () => "folder-1",
-      get_note: () => makeNoteContent(createdNote),
+      create_folder: () => {
+        notes = [createdFolder];
+        return createdFolder.id;
+      },
+      get_note: (args) => {
+        const id = (args as { id: string }).id;
+        return makeNoteContent(id === createdFolder.id ? createdFolder : createdNote);
+      },
       get_version: () => "0.4.0",
     });
 
@@ -156,14 +163,14 @@ describe("Home note opening", () => {
 
     await user.click(screen.getByTitle("Menu"));
     expect(sidebar).toHaveClass("translate-x-0");
-    await user.click(screen.getByTitle("New Folder"));
-    await flushAsync();
+    await user.click(within(sidebar as HTMLElement).getByTitle("New Folder"));
+    expect(await screen.findByDisplayValue("New Folder")).toBeInTheDocument();
     expect(sidebar).not.toHaveClass("translate-x-0");
 
     await user.click(screen.getByTitle("Menu"));
     expect(sidebar).toHaveClass("translate-x-0");
-    await user.click(screen.getByTitle("New Note"));
-    await flushAsync();
+    await user.click(within(sidebar as HTMLElement).getByTitle("New Note"));
+    expect(await screen.findByDisplayValue("New Note")).toBeInTheDocument();
     expect(sidebar).not.toHaveClass("translate-x-0");
   });
 

@@ -6,17 +6,16 @@ type Props = {
   folderId: string;
   notes: Note[];
   onSelect: (id: string) => void;
-  onCreateNote: (parentId: string | null) => void;
-  onCreateFolder: (parentId: string | null) => void;
+  onCreate: (parentId: string | null, isFolder: boolean) => void;
 };
 
-export default function FolderView({ folderId, notes, onSelect, onCreateNote, onCreateFolder }: Props) {
+export default function FolderView({ folderId, notes, onSelect, onCreate }: Props) {
   const children = sortNotes(notes.filter((n) => n.parent_id === folderId && !n.deleted));
 
   const toolbar = (
     <div className="flex gap-2 shrink-0">
       <button
-        onClick={() => onCreateNote(folderId)}
+        onClick={() => onCreate(folderId, false)}
         className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm text-white transition-colors"
         title="New Note"
       >
@@ -24,7 +23,7 @@ export default function FolderView({ folderId, notes, onSelect, onCreateNote, on
         New note
       </button>
       <button
-        onClick={() => onCreateFolder(folderId)}
+        onClick={() => onCreate(folderId, true)}
         className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm text-white transition-colors"
         title="New Folder"
       >

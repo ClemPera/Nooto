@@ -23,8 +23,7 @@ type Props = {
   onClose: () => void;
   onToggleDeleted: (v: boolean) => void;
   onMoveItem: (id: string, parentId: string | null) => void;
-  onCreateNote: (parentId: string | null) => void;
-  onCreateFolder: (parentId: string | null) => void;
+  onCreate: (parentId: string | null, isFolder: boolean) => void;
   callbacks: TreeCallbacks;
 };
 
@@ -37,8 +36,7 @@ export default function Sidebar({
   onClose,
   onToggleDeleted,
   onMoveItem,
-  onCreateNote,
-  onCreateFolder,
+  onCreate,
   callbacks,
 }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -102,14 +100,14 @@ export default function Sidebar({
             {!showDeleted && (
               <>
                 <button
-                  onClick={() => onCreateNote(null)}
+                  onClick={() => onCreate(null, false)}
                   className="p-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
                   title="New Note"
                 >
                   <Icon name="plus" className="w-5 h-5 text-white" />
                 </button>
                 <button
-                  onClick={() => onCreateFolder(null)}
+                  onClick={() => onCreate(null, true)}
                   className="p-2 bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors"
                   title="New Folder"
                 >
