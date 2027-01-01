@@ -19,7 +19,7 @@ mod sync;
 pub struct AppState {
     database: Mutex<Connection>,
     workspace: Option<db::schema::Workspace>,
-    is_biometric_available: bool
+    is_biometric_available: bool,
 }
 
 /// Bootstraps the Tauri app: initialises the database, spawns the sync service,
@@ -59,13 +59,16 @@ pub fn run() {
 
             let bio_status = app.app_handle().biometric().status()?;
             if let Some(bio_error) = bio_status.error {
-                info!("Biometric Authentication is not available due to: {}", bio_error)
+                info!(
+                    "Biometric Authentication is not available due to: {}",
+                    bio_error
+                )
             }
 
             let app_state = Mutex::new(AppState {
                 database,
                 workspace: None,
-                is_biometric_available: bio_status.is_available
+                is_biometric_available: bio_status.is_available,
             });
 
             app.manage(app_state);

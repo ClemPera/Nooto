@@ -241,6 +241,39 @@ pub async fn create_folder(
     Ok(folder_uuid)
 }
 
+/// Prompts for biometric authentication, returning `Unauthorized` when unavailable or rejected.
+fn authenticate_biometric(
+    handle: &AppHandle,
+    state: &AppState,
+    title: &str,
+    cancel_title: &str,
+) -> Result<(), CommandError> {
+    if !state.is_biometric_available {
+        return Err(CommandError::unauthorized(
+            "Biometric authentication is not available on this device",
+        ));
+    }
+
+    let reason = format!("Authenticate to {}", title.to_lowercase());
+    let options = AuthOptions {
+        allow_device_credential: true,
+        cancel_title: Some(cancel_title.to_string()),
+        fallback_title: Some("Authentication failed".to_string()),
+        title: Some(title.to_string()),
+        subtitle: None,
+        confirmation_required: Some(false),
+        data_to_encrypt: None,
+        data_to_decrypt: None,
+    };
+
+    handle
+        .biometric()
+        .authenticate(reason, options)
+        .map_err(|e| CommandError::unauthorized(e.to_string()))?;
+
+    Ok(())
+}
+
 /// Fetches, decrypts, and returns a single note by UUID. Also updates the workspace's latest note.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn get_note(
@@ -277,26 +310,13 @@ pub async fn get_note(
         }
     }
 
-    //TODO: Ask for password if biometric is not available?
-    if (note.locked || has_a_locked_parent_folder) && state.is_biometric_available {
-        let options = AuthOptions {
-            allow_device_credential: true,
-            cancel_title: Some("You will be unable to open the note if canceled".to_string()),
-
-            fallback_title: Some("Authentication failed".to_string()),
-
-            title: Some("Open note".to_string()),
-            subtitle: Some("Authenticate to access the note".to_string()),
-            confirmation_required: Some(false),
-
-            data_to_encrypt: None,
-            data_to_decrypt: None,
-        };
-
-        handle
-            .biometric()
-            .authenticate("Open locked note".to_string(), options)
-            .map_err(|e| CommandError::unauthorized(e.to_string()))?;
+    if note.locked || has_a_locked_parent_folder {
+        authenticate_biometric(
+            &handle,
+            &state,
+            "Open locked note",
+            "You will be unable to open the note if canceled",
+        )?;
     }
 
     Workspace::update_latest_note(&conn, workspace.id, Some(&note.id))?;
@@ -342,29 +362,20 @@ pub async fn note_biometric_lock(
         .clone()
         .ok_or_else(|| CommandError::unauthorized("No workspace is loaded"))?;
 
-    //TODO: Ask for password if biometric is not available?
-    if !state.is_biometric_available {
-        return Err(CommandError::unauthorized("Biometric not available"));
-    }
-
-    let options = AuthOptions {
-        allow_device_credential: true,
-        cancel_title: Some("Note will not be locked/unlocked if canceled".to_string()),
-
-        fallback_title: Some("Authentication failed".to_string()),
-
-        title: Some("Lock/unlock note".to_string()),
-        subtitle: Some("Authenticate to lock/unlock the note".to_string()),
-        confirmation_required: Some(false),
-
-        data_to_encrypt: None,
-        data_to_decrypt: None,
-    };
-
-    handle
-        .biometric()
-        .authenticate("Lock/unlock the note".to_string(), options)
-        .map_err(|e| CommandError::unauthorized(e.to_string()))?;
+    authenticate_biometric(
+        &handle,
+        &state,
+        if new_locked {
+            "Lock item"
+        } else {
+            "Unlock item"
+        },
+        if new_locked {
+            "The item will not be locked if canceled"
+        } else {
+            "The item will not be unlocked if canceled"
+        },
+    )?;
 
     let mut note =
         db::operations::get_note(&conn, uuid.to_string(), workspace.master_encryption_key)?;
@@ -374,6 +385,7 @@ pub async fn note_biometric_lock(
 
     Ok(())
 }
+
 /// Returns decrypted metadata for all notes in the workspace (no content).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn get_all_notes_metadata(
