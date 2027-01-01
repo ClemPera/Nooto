@@ -3,6 +3,7 @@ import { isLockedByAncestorFolder } from "../lib/noteLock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGeneral } from "../store/general";
 import { useModals } from "../store/modals";
+import { useToasts } from "../store/toasts";
 import { invoke } from "@tauri-apps/api/core";
 import { trace } from "@tauri-apps/plugin-log";
 import { listen } from "@tauri-apps/api/event";
@@ -172,6 +173,13 @@ export default function Home() {
   async function toggle_lock_current() {
     const active = currentNoteRef.current;
     if (!active) return;
+    if (isLockedByAncestorFolder(active, notes)) {
+      useToasts.getState().addToast({
+        kind: "invalid_input",
+        message: "Unlock the parent folder to change this lock",
+      });
+      return;
+    }
     const locked = !active.locked;
     try {
       await invoke("note_biometric_lock", { id: active.id, new_locked: locked });

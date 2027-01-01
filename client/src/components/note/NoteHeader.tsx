@@ -52,11 +52,13 @@ export default function NoteHeader({ note, inheritedLocked, onOpenSidebar, onEdi
           {!note.deleted && (
             <button
               onClick={onToggleLock}
-              disabled={inheritedLocked}
-              className={`text-xs font-medium px-2.5 py-1.5 rounded-md transition-colors flex items-center gap-1.5 border disabled:cursor-not-allowed ${
-                note.locked || inheritedLocked
-                  ? "text-blue-400 bg-blue-400/10 border-blue-400/20 enabled:hover:bg-blue-400/20"
-                  : "text-slate-400 bg-slate-700/50 border-slate-600 hover:bg-slate-700"
+              aria-disabled={inheritedLocked}
+              className={`text-xs font-medium px-2.5 py-1.5 rounded-md transition-colors flex items-center gap-1.5 border ${
+                inheritedLocked
+                  ? "text-blue-400 bg-blue-400/10 border-blue-400/20 cursor-not-allowed"
+                  : note.locked
+                    ? "text-blue-400 bg-blue-400/10 border-blue-400/20 hover:bg-blue-400/20"
+                    : "text-slate-400 bg-slate-700/50 border-slate-600 hover:bg-slate-700"
               }`}
               title={inheritedLocked ? "Locked by folder" : note.locked ? "Unlock" : "Lock"}
             >
