@@ -1,4 +1,5 @@
 import { handleCommandError } from "../../lib/errors";
+import { getNoteLockAware } from "../../lib/lockAuth";
 import { invoke } from "@tauri-apps/api/core";
 import { useGeneral } from "../../store/general";
 import { Note } from "../../types";
@@ -28,8 +29,13 @@ export default function DeleteNoteConfirmModal() {
       // Move direct children up to the folder's parent before deleting
       const children = notes.filter((n) => n.parent_id === noteIdToDelete);
       for (const child of children) {
-        const full: any = await invoke("get_note", { id: child.id });
-        await invoke("edit_note", { note: { ...full, parent_id: note.parent_id } });
+        const result = await getNoteLockAware(child.id);
+        if (result.status === "cancelled") return;
+        if (result.status === "error") {
+          handleCommandError(result.error);
+          return;
+        }
+        await invoke("edit_note", { note: { ...result.value, parent_id: note.parent_id } });
       }
     }
 

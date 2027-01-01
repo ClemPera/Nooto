@@ -7,6 +7,7 @@ import Home from "./components/Home";
 import LogoutWorkspaceConfirmModal from "./components/modals/LogoutWorkspaceConfirmModal";
 import DeleteNoteConfirmModal from "./components/modals/DeleteNoteConfirmModal";
 import ConflictModal from "./components/modals/ConflictModal";
+import LockPromptModal from "./components/modals/LockPromptModal";
 import Toaster from "./components/Toaster";
 import { handleCommandError } from "./lib/errors";
 
@@ -53,6 +54,7 @@ function App() {
       <LogoutWorkspaceConfirmModal />
       <DeleteNoteConfirmModal />
       <ConflictModal />
+      <LockPromptModal />
       <Toaster />
 
       {!workspace && (

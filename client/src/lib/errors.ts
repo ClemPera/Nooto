@@ -1,4 +1,5 @@
 import { useToasts } from "../store/toasts";
+import { LockChallenge } from "./lock";
 
 export type ErrorKind =
   | "internal"
@@ -6,15 +7,17 @@ export type ErrorKind =
   | "unauthorized"
   | "network"
   | "invalid_input"
-  | "upgrade_required";
+  | "upgrade_required"
+  | "lock_required";
 
 export type CommandError = {
   kind: ErrorKind;
   message: string;
+  lock?: LockChallenge;
 };
 
 /** Returns true if `e` is a structured `CommandError` from the Tauri backend. */
-function isCommandError(e: unknown): e is CommandError {
+export function isCommandError(e: unknown): e is CommandError {
   return (
     typeof e === "object" &&
     e !== null &&
@@ -24,11 +27,18 @@ function isCommandError(e: unknown): e is CommandError {
   );
 }
 
+/** Returns true when `e` is a `lock_required` error carrying a lock challenge. */
+export function isLockRequiredError(e: unknown): e is CommandError & { lock: LockChallenge } {
+  return isCommandError(e) && e.kind === "lock_required" && !!e.lock;
+}
+
 /** Routes a Tauri command error to the toast system. Falls back gracefully for unexpected shapes. */
 export function handleCommandError(e: unknown): void {
   const { addToast } = useToasts.getState();
 
   if (isCommandError(e)) {
+    // Lock prompts are handled by the lock helper, never as a toast.
+    if (e.kind === "lock_required") return;
     if (e.kind === "internal") {
       console.error("[internal error]", e.message);
     }

@@ -1,4 +1,5 @@
 import { handleCommandError } from "../lib/errors";
+import { getNoteLockAware, setItemLock } from "../lib/lockAuth";
 import { isLockedByAncestorFolder } from "../lib/noteLock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGeneral } from "../store/general";
@@ -30,17 +31,19 @@ export default function Home() {
   const get_note = useCallback(async (id: string) => {
     const request = ++noteRequestRef.current;
     const editVersion = localEditRef.current;
-    try {
-      const note = (await invoke("get_note", { id })) as NoteContent;
-      if (request !== noteRequestRef.current) return;
-      const active = currentNoteRef.current;
-      // Keep local edits made while the fetch was in flight.
-      if (active && active.id === id && localEditRef.current !== editVersion) return;
-      setCurrentNote(note);
-      trace("note received: " + note.id);
-    } catch (error) {
-      if (request === noteRequestRef.current) handleCommandError(error);
+    const result = await getNoteLockAware(id);
+    if (request !== noteRequestRef.current) return;
+    if (result.status === "cancelled") return;
+    if (result.status === "error") {
+      handleCommandError(result.error);
+      return;
     }
+    const note = result.value;
+    const active = currentNoteRef.current;
+    // Keep local edits made while the fetch was in flight.
+    if (active && active.id === id && localEditRef.current !== editVersion) return;
+    setCurrentNote(note);
+    trace("note received: " + note.id);
   }, []);
 
   const clearCurrentNote = useCallback(() => {
@@ -128,33 +131,43 @@ export default function Home() {
 
   /** Toggles a folder's open/closed state in the sidebar. */
   async function toggle_folder(note: Note) {
-    invoke("get_note", { id: note.id })
-      .then((full: any) =>
-        invoke("edit_note", { note: { ...full, folder_open: !note.folder_open } })
-          .then(() => get_notes_metadata())
-      )
+    const result = await getNoteLockAware(note.id);
+    if (result.status === "cancelled") return;
+    if (result.status === "error") {
+      handleCommandError(result.error);
+      return;
+    }
+    const full = result.value;
+    invoke("edit_note", { note: { ...full, folder_open: !note.folder_open } })
+      .then(() => get_notes_metadata())
       .catch(handleCommandError);
   }
 
   /** Toggles a note or folder's pinned state from the sidebar; pinned items stay on top of their parent. */
   async function toggle_pin(note: Note) {
-    invoke("get_note", { id: note.id })
-      .then((full: any) =>
-        invoke("edit_note", { note: { ...full, pinned: !note.pinned } })
-          .then(() => {
-            get_notes_metadata();
-            // If the toggled note is currently open, sync its pinned state
-            // so the NoteHeader updates immediately without a reload.
-            const active = currentNoteRef.current;
-            if (active && active.id === note.id) {
-              const updated = { ...active, pinned: !note.pinned };
-              localEditRef.current += 1;
-              currentNoteRef.current = updated;
-              setCurrentNote(updated);
-            }
-          })
-      )
-      .catch(handleCommandError);
+    const result = await getNoteLockAware(note.id);
+    if (result.status === "cancelled") return;
+    if (result.status === "error") {
+      handleCommandError(result.error);
+      return;
+    }
+    const full = result.value;
+    try {
+      await invoke("edit_note", { note: { ...full, pinned: !note.pinned } });
+    } catch (error) {
+      handleCommandError(error);
+      return;
+    }
+    get_notes_metadata();
+    // If the toggled note is currently open, sync its pinned state
+    // so the NoteHeader updates immediately without a reload.
+    const active = currentNoteRef.current;
+    if (active && active.id === note.id) {
+      const updated = { ...active, pinned: !note.pinned };
+      localEditRef.current += 1;
+      currentNoteRef.current = updated;
+      setCurrentNote(updated);
+    }
   }
 
   /** Toggles the pinned state of the currently open note. */
@@ -181,10 +194,10 @@ export default function Home() {
       return;
     }
     const locked = !active.locked;
-    try {
-      await invoke("note_biometric_lock", { id: active.id, new_locked: locked });
-    } catch (error) {
-      handleCommandError(error);
+    const result = await setItemLock(active.id, locked);
+    if (result.status === "cancelled") return;
+    if (result.status === "error") {
+      handleCommandError(result.error);
       return;
     }
     const metadata = await get_notes_metadata();
@@ -234,11 +247,15 @@ export default function Home() {
 
   /** Moves a note or folder to a new parent (drag-and-drop handler). */
   async function move_item(id: string, newParentId: string | null) {
-    invoke("get_note", { id })
-      .then((full: any) =>
-        invoke("edit_note", { note: { ...full, parent_id: newParentId } })
-          .then(() => get_notes_metadata())
-      )
+    const result = await getNoteLockAware(id);
+    if (result.status === "cancelled") return;
+    if (result.status === "error") {
+      handleCommandError(result.error);
+      return;
+    }
+    const full = result.value;
+    invoke("edit_note", { note: { ...full, parent_id: newParentId } })
+      .then(() => get_notes_metadata())
       .catch(handleCommandError);
   }
 
