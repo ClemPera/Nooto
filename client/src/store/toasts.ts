@@ -1,9 +1,11 @@
 import { create } from "zustand";
 import { ErrorKind } from "../lib/errors";
 
+export type ToastKind = ErrorKind | "success";
+
 export type Toast = {
   id: string;
-  kind: ErrorKind;
+  kind: ToastKind;
   message: string;
   /** Whether the toast is in its exit animation */
   dismissing: boolean;
@@ -19,7 +21,7 @@ type ToastsStore = {
   removeToast: (id: string) => void;
 };
 
-const AUTO_DISMISS_KINDS: ErrorKind[] = ["not_found", "network", "invalid_input"];
+const AUTO_DISMISS_KINDS: ToastKind[] = ["not_found", "network", "invalid_input", "success"];
 const AUTO_DISMISS_MS = 4000;
 const EXIT_ANIMATION_MS = 350;
 
