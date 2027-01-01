@@ -70,10 +70,8 @@ export default function Home() {
   }, [get_note, setNotes]);
 
   useEffect(() => {
-    if (workspace) {
-      get_notes_metadata();
-      get_latest_note();
-    }
+    if (!workspace) return;
+    void get_notes_metadata().then(() => get_latest_note());
   }, [workspace]);
 
   // Clear currentNote if it was removed or its deleted status no longer matches the current tab
@@ -83,19 +81,14 @@ export default function Home() {
     if (!inList || inList.deleted !== showDeleted) clearCurrentNote();
   }, [notes, currentNote, showDeleted, clearCurrentNote]);
 
-  // When switching tabs, clear current note if it doesn't belong to the new tab
-  useEffect(() => {
-    if (!currentNote) return;
-    const inList = notes.find((n) => n.id === currentNote.id);
-    if (inList && inList.deleted !== showDeleted) clearCurrentNote();
-  }, [showDeleted, currentNote, notes, clearCurrentNote]);
-
   /** Fetches all note metadata for the active workspace and updates the store. */
-  function get_notes_metadata() {
-    if (!workspace) return;
+  function get_notes_metadata(): Promise<void> {
+    if (!workspace) return Promise.resolve();
     trace("getting notes metadata from: " + workspace.id + " - " + workspace.workspace_name);
-    invoke("get_all_notes_metadata", { id_workspace: workspace.id })
-      .then((fetched) => setNotes(fetched as Note[]))
+    return invoke("get_all_notes_metadata", { id_workspace: workspace.id })
+      .then((fetched) => {
+        setNotes(fetched as Note[]);
+      })
       .catch(handleCommandError);
   }
 
@@ -113,10 +106,13 @@ export default function Home() {
 
   /** Creates a new note under `parent_id` and immediately opens it. */
   async function create_note(parent_id: string | null = null) {
-    await invoke("create_note", { title: "New Note", parent_id })
-      .then((uuid) => get_note(uuid as string))
-      .catch(handleCommandError);
-    get_notes_metadata();
+    try {
+      const uuid = (await invoke("create_note", { title: "New Note", parent_id })) as string;
+      await get_notes_metadata();
+      await get_note(uuid);
+    } catch (error) {
+      handleCommandError(error);
+    }
   }
 
   /** Creates a new folder under `parent_id` and refreshes the note tree. */
