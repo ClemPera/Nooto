@@ -298,8 +298,8 @@ pub async fn get_note(
         authenticate_biometric(
             &handle,
             &state,
-            "Open locked note",
-            "You will be unable to open the note if canceled",
+            "Open locked item",
+            "You will be unable to open the item if canceled",
         )?;
     }
 
