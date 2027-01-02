@@ -20,6 +20,7 @@ pub struct NoteData {
     pub content: String,
     pub updated_at: i64,
     pub deleted: bool,
+    pub locked: bool,
 }
 
 /// Plaintext metadata stored encrypted alongside each note.
@@ -29,9 +30,10 @@ pub struct NoteMetadata {
     pub parent_id: Option<String>,
     pub is_folder: bool,
     pub folder_open: bool,
-    // Notes encrypted before this field existed have no `pinned` key; default to unpinned.
     #[serde(default)]
     pub pinned: bool,
+    #[serde(default)]
+    pub locked: bool,
 }
 
 /// Cryptographic material produced during account creation, sent to the server.

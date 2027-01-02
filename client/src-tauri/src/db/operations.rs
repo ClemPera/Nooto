@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use aes_gcm::{Aes256Gcm, Key};
 use anyhow::{Context, Result};
 use chrono::Local;
@@ -29,6 +31,7 @@ pub fn create_note(
         is_folder,
         folder_open: true,
         pinned: false,
+        locked: false,
     })
     .context("Failed to serialize note metadata")?;
 
@@ -78,9 +81,43 @@ pub fn get_note(conn: &Connection, uuid: String, mek: Key<Aes256Gcm>) -> Result<
         content: String::from_utf8(content_plaintext).context("Note content is not valid UTF-8")?,
         updated_at: note.updated_at,
         deleted: note.deleted,
+        locked: metadata.locked,
     };
 
     Ok(decrypted_note)
+}
+
+/// Returns true when any ancestor folder of `note` is locked.
+pub fn is_locked_by_ancestor_folder(
+    conn: &Connection,
+    note: &NoteData,
+    mek: Key<Aes256Gcm>,
+) -> Result<bool> {
+    let mut visited = HashSet::new();
+    let mut parent_id = note.parent_id.clone();
+
+    while let Some(id) = parent_id {
+        if !visited.insert(id.clone()) {
+            break;
+        }
+
+        let parent = get_note(conn, id, mek)?;
+        if parent.is_folder && parent.locked {
+            return Ok(true);
+        }
+        parent_id = parent.parent_id;
+    }
+
+    Ok(false)
+}
+
+/// Returns true when `note` is locked directly or through an ancestor folder.
+pub fn is_effectively_locked(
+    conn: &Connection,
+    note: &NoteData,
+    mek: Key<Aes256Gcm>,
+) -> Result<bool> {
+    Ok(note.locked || is_locked_by_ancestor_folder(conn, note, mek)?)
 }
 
 /// Returns all raw (encrypted) note rows for the given workspace.
@@ -99,6 +136,7 @@ pub fn update_note(conn: &Connection, note_data: NoteData, mek: Key<Aes256Gcm>) 
         is_folder: note_data.is_folder,
         folder_open: note_data.folder_open,
         pinned: note_data.pinned,
+        locked: note_data.locked,
     })
     .context("Failed to serialize note metadata")?;
 

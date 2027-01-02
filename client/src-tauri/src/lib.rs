@@ -10,6 +10,7 @@ use tauri_plugin_log::log::LevelFilter;
 mod commands;
 mod crypt;
 mod db;
+mod lock;
 mod sync;
 
 /// Global application state shared across Tauri commands via a `Mutex`.
@@ -29,6 +30,7 @@ pub fn run() {
         .unwrap_or(LevelFilter::Info);
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_biometric::init())
         .plugin(tauri_plugin_log::Builder::new().level(log_level).build())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -84,7 +86,13 @@ pub fn run() {
             commands::restore_note,
             commands::create_folder,
             commands::get_latest_note_id,
-            commands::handle_conflict
+            commands::handle_conflict,
+            commands::set_item_lock,
+            commands::get_lock_settings,
+            commands::set_lock_credential,
+            commands::set_recovery_credential,
+            commands::remove_lock_credential,
+            commands::remove_recovery_credential,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

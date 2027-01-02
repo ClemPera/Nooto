@@ -3,14 +3,16 @@ import Icon from "../icons/Icon";
 
 type Props = {
   note: NoteContent;
+  inheritedLocked: boolean;
   onOpenSidebar: () => void;
   onEditTitle: (title: string) => void;
   onTogglePin: () => void;
+  onToggleLock: () => void;
   onDelete: () => void;
   onRestore: () => void;
 };
 
-export default function NoteHeader({ note, onOpenSidebar, onEditTitle, onTogglePin, onDelete, onRestore }: Props) {
+export default function NoteHeader({ note, inheritedLocked, onOpenSidebar, onEditTitle, onTogglePin, onToggleLock, onDelete, onRestore }: Props) {
   return (
     <div className="border-b border-slate-700 p-3 md:px-6 md:py-4">
       <div className="flex items-center gap-3 overflow-hidden">
@@ -44,6 +46,24 @@ export default function NoteHeader({ note, onOpenSidebar, onEditTitle, onToggleP
             >
               <Icon name="pin" className="w-3.5 h-3.5" />
               {note.pinned ? "Pinned" : "Pin"}
+            </button>
+          )}
+
+          {!note.deleted && (
+            <button
+              onClick={onToggleLock}
+              aria-disabled={inheritedLocked}
+              className={`text-xs font-medium px-2.5 py-1.5 rounded-md transition-colors flex items-center gap-1.5 border ${
+                inheritedLocked
+                  ? "text-blue-400 bg-blue-400/10 border-blue-400/20 cursor-not-allowed"
+                  : note.locked
+                    ? "text-blue-400 bg-blue-400/10 border-blue-400/20 hover:bg-blue-400/20"
+                    : "text-slate-400 bg-slate-700/50 border-slate-600 hover:bg-slate-700"
+              }`}
+              title={inheritedLocked ? "Locked by folder" : note.locked ? "Unlock" : "Lock"}
+            >
+              <Icon name="lock" className="w-3.5 h-3.5" />
+              {note.locked || inheritedLocked ? "Locked" : "Lock"}
             </button>
           )}
 

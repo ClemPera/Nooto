@@ -1,5 +1,6 @@
 import { Note } from "../../types";
 import { sortNotes } from "../../lib/noteSort";
+import { isEffectivelyLocked } from "../../lib/noteLock";
 import Icon from "../icons/Icon";
 
 type Props = {
@@ -64,6 +65,9 @@ export default function FolderView({ folderId, notes, onSelect, onCreate }: Prop
             />
             <span className="flex items-center gap-1.5 w-full min-w-0">
               {child.pinned && <Icon name="pin" className="w-3 h-3 shrink-0 text-amber-400" />}
+              {isEffectivelyLocked(child, notes) && (
+                <Icon name="lock" className="w-3 h-3 shrink-0 text-blue-400" />
+              )}
               <span className="text-sm font-medium text-slate-300 group-hover:text-white transition-colors truncate">
                 {child.title}
               </span>

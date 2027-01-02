@@ -64,4 +64,24 @@ describe("handleCommandError", () => {
       expect(useToasts.getState().toasts[0].kind).toBe(kind);
     }
   });
+
+  it("does not toast lock_required errors handled by the lock helper", () => {
+    handleCommandError({
+      kind: "lock_required",
+      message: "Lock required",
+      lock: {
+        reason: "Open locked item",
+        primary: "fallback",
+        credential_type: "pin",
+        biometric_available: false,
+        biometric_error: null,
+        fallback_available: true,
+        fallback_credential_type: "pin",
+        recovery_available: false,
+        recovery_credential_type: "none",
+        setup_required: false,
+      },
+    });
+    expect(useToasts.getState().toasts).toHaveLength(0);
+  });
 });

@@ -35,7 +35,7 @@ export default function AccountMenu() {
     versionMismatch,
     setVersionMismatch,
   } = useGeneral();
-  const { setShowLogoutWorkspaceConfirm } = useModals();
+  const { setShowLogoutWorkspaceConfirm, setShowSettings } = useModals();
 
   const [showMenu, setShowMenu] = useState(false);
   const [showWorkspaceMenu, setShowWorkspaceMenu] = useState(false);
@@ -146,6 +146,19 @@ export default function AccountMenu() {
         <span className={syncStatus === syncStatusEnum.UpgradeRequired ? "text-red-400" : "text-slate-400"}>
           {syncLabel(syncStatus, versionMismatch)}
         </span>
+        <button
+          type="button"
+          onClick={() => {
+            setShowSettings(true);
+            setShowMenu(false);
+            setShowWorkspaceMenu(false);
+          }}
+          title="Settings"
+          aria-label="Settings"
+          className="ml-auto -m-1 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-700/50 hover:text-white"
+        >
+          <Icon name="settings" className="w-4 h-4" />
+        </button>
       </div>
 
       {syncStatus === syncStatusEnum.UpgradeRequired && (

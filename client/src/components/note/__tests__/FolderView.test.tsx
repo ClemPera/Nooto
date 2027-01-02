@@ -14,6 +14,7 @@ function makeNote(overrides: Partial<Note> = {}): Note {
     pinned: false,
     folder_open: false,
     updated_at: new Date(),
+    locked: false,
     ...overrides,
   };
 }

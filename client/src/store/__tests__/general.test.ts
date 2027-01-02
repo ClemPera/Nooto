@@ -13,6 +13,7 @@ const mockNote: Note = {
   pinned: false,
   updated_at: new Date(),
   deleted: false,
+  locked: false,
 };
 
 beforeEach(() => {

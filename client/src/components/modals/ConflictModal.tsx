@@ -1,4 +1,5 @@
 import { handleCommandError } from "../../lib/errors";
+import { getNoteLockAware } from "../../lib/lockAuth";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -74,9 +75,11 @@ export default function ConflictModal() {
     listen<NoteContent>("conflict", (event) => {
       const serverNote = event.payload;
       setConflictNote(serverNote);
-      invoke("get_note", { id: serverNote.id })
-        .then((note) => setLocalNote(note as NoteContent))
-        .catch(handleCommandError);
+      void getNoteLockAware(serverNote.id).then((result) => {
+        if (result.status === "ok") setLocalNote(result.value);
+        else if (result.status === "cancelled") setConflictNote(null);
+        else handleCommandError(result.error);
+      });
     }).then((fn) => { unlisten = fn; });
     return () => { unlisten?.(); };
   }, []);

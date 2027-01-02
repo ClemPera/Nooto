@@ -20,6 +20,7 @@ type NoteTreeItemProps = {
   currentNoteId: string | null;
   showDeleted: boolean;
   filteredNotes: Note[];
+  lockedIds: Set<string>;
   callbacks: TreeCallbacks;
 };
 
@@ -62,6 +63,7 @@ export function NoteTreeItem({
   currentNoteId,
   showDeleted,
   filteredNotes,
+  lockedIds,
   callbacks,
 }: NoteTreeItemProps) {
   const isActive = currentNoteId === note.id;
@@ -132,6 +134,9 @@ export function NoteTreeItem({
             />
             {note.pinned && !isSearchResult && (
               <Icon name="pin" className="w-3 h-3 shrink-0 text-amber-400" />
+            )}
+            {lockedIds.has(note.id) && (
+              <Icon name="lock" className="w-3 h-3 shrink-0 text-blue-400" />
             )}
             <span
               className={`text-sm font-medium truncate transition-colors ${
@@ -205,6 +210,7 @@ export function NoteTreeItem({
               currentNoteId={currentNoteId}
               showDeleted={showDeleted}
               filteredNotes={filteredNotes}
+              lockedIds={lockedIds}
               callbacks={callbacks}
             />
           ))}

@@ -16,6 +16,7 @@
     "@dnd-kit/core": "^6.3",
     "@tailwindcss/vite": "^4.3",
     "@tauri-apps/api": "^2.13",
+    "@tauri-apps/plugin-biometric": "^2.5.0",
     "@tauri-apps/plugin-log": "^2.10",
     "@tauri-apps/plugin-opener": "^2.7",
     "@tiptap/extension-code-block-lowlight": "^3.35",
